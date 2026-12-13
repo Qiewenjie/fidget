@@ -158,6 +158,15 @@ mod tests {
         assert!(!requests.is_on());
     }
 
+    /// Whether Windows still holds each request on `handle`. Clearing one fails
+    /// when it is not set, or when its handle is closed.
+    fn clear_each(handle: HANDLE) -> Vec<bool> {
+        let types = request_types(Flags::all());
+        // SAFETY: the call takes no pointer, and fails on a closed handle.
+        let clear = |kind| unsafe { PowerClearRequest(handle, kind) } != 0;
+        types.into_iter().map(clear).collect()
+    }
+
     #[test]
     fn a_real_power_request_is_taken_once_and_released_by_kill() {
         let mut requests = PowerRequests::new();
@@ -169,11 +178,15 @@ mod tests {
             requests.turn_on(Flags::all()).is_err(),
             "a second take would leak the first handle"
         );
+        let handle = requests.requests.as_ref().expect("requests").handle;
         requests.turn_off();
         assert!(!requests.is_on());
+        assert_eq!(clear_each(handle), [false, false], "released");
         requests
             .turn_on(Flags::all())
             .expect("released power requests can be taken again");
         assert!(requests.is_on());
+        let handle = requests.requests.as_ref().expect("requests").handle;
+        assert_eq!(clear_each(handle), [true, true], "taken");
     }
 }

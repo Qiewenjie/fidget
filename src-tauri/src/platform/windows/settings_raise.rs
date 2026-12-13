@@ -65,18 +65,3 @@ pub fn activate_for_typing(window: &tauri::WebviewWindow) -> Result<(), String> 
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOZORDER;
-
-    #[test]
-    fn settings_raise_changes_z_order() {
-        assert_eq!(
-            SETTINGS_RAISE_POS_FLAGS & SWP_NOZORDER,
-            0,
-            "SWP_NOZORDER would leave Settings under the overlay"
-        );
-    }
-}

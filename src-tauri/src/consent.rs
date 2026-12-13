@@ -688,24 +688,12 @@ mod tests {
     /// Flipping on prompts at that moment, never at launch.
     #[test]
     fn enabling_an_ungranted_capability_prompts() {
-        #[cfg(target_os = "linux")]
-        {
-            let probe = Fake::granting(&[]);
-            enable(CapabilityId::WindowNames, &probe);
-            assert_eq!(
-                *probe.prompted.lock().expect("prompt log"),
-                [CapabilityId::WindowNames]
-            );
-        }
-        #[cfg(target_os = "macos")]
-        {
-            let probe = Fake::granting(&[]);
-            enable(CapabilityId::WindowNames, &probe);
-            assert_eq!(
-                *probe.prompted.lock().expect("prompt log"),
-                [CapabilityId::WindowNames]
-            );
-        }
+        let probe = Fake::granting(&[]);
+        enable(CapabilityId::WindowNames, &probe);
+        assert_eq!(
+            *probe.prompted.lock().expect("prompt log"),
+            [CapabilityId::WindowNames]
+        );
     }
 
     /// Already granted: a second prompt is noise, and on macOS can look
@@ -839,8 +827,12 @@ mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn linux_live_probe_is_portal_not_null() {
-        let probe = live();
-        assert!(!probe.granted(CapabilityId::WindowNames));
+        let granted = || live().granted(CapabilityId::WindowNames);
+        assert!(!granted());
+        GRANTED_WINDOW_NAMES.store(true, Ordering::Relaxed);
+        let after_the_portal_grants = granted();
+        GRANTED_WINDOW_NAMES.store(false, Ordering::Relaxed);
+        assert!(after_the_portal_grants);
     }
 
     #[test]

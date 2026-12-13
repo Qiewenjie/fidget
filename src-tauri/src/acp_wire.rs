@@ -4716,17 +4716,23 @@ mod windows_job {
     mod tests {
         use super::*;
 
+        /// The live child keeps `JOBS` from being empty, so the missing pid
+        /// reaches the lookup. `status` closes stdin, which ends `pause` with
+        /// code 0, so code 1 means the job ended it.
         #[test]
-        fn test_terminate_job_missing_pid_is_noop() {
+        fn terminate_job_ends_its_child_and_ignores_a_missing_pid() {
+            let mut command = std::process::Command::new("cmd.exe");
+            command.args(["/d", "/c", "pause"]);
+            let mut child = spawn_in_job(command, std::process::Stdio::null())
+                .unwrap_or_else(|err| panic!("spawn_in_job failed: {err}"));
             terminate_job(0xFFFF_FFFE);
-        }
-
-        #[test]
-        fn spawn_in_job_creation_flags_include_create_suspended() {
-            assert_eq!(
-                SPAWN_IN_JOB_CREATION_FLAGS & CREATE_SUSPENDED,
-                CREATE_SUSPENDED
-            );
+            terminate_job(child.id());
+            let status = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .expect("runtime")
+                .block_on(child.status())
+                .expect("child status");
+            assert_eq!(status.code(), Some(1));
         }
 
         #[test]

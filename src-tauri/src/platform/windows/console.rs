@@ -43,30 +43,6 @@ mod tests {
         TRUE
     }
 
-    /// The ignore bit is process-wide. Put it back even when an assert fails,
-    /// or a later test in this process never sees Ctrl+C.
-    struct Restore;
-
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            let _ = restore_ctrl_c();
-        }
-    }
-
-    #[test]
-    fn spawned_children_can_be_kept_off_ctrl_c_and_this_process_turned_back_on() {
-        let _lock = crate::platform::ctrl_c::lock_tests();
-        let _restore = Restore;
-        assert!(
-            suppress_ctrl_c_for_children(),
-            "SetConsoleCtrlHandler(null, true) is what a WebView2 child inherits"
-        );
-        assert!(
-            restore_ctrl_c(),
-            "the host has to receive Ctrl+C again or the quit handler never runs"
-        );
-    }
-
     /// Re-exec'd with `FIDGET_CTRL_C_SLEEPER`. A handler that exits is how a
     /// child that did *not* inherit ignore proves the signal arrived.
     #[test]

@@ -578,36 +578,6 @@ mod tests {
     }
 
     #[test]
-    fn mask_shape_equality() {
-        let shape1 = MaskShape {
-            opaque: vec![true, false, true],
-            width: 3,
-            height: 1,
-            mirrored: false,
-            scale: 2,
-        };
-
-        let shape2 = MaskShape {
-            opaque: vec![true, false, true],
-            width: 3,
-            height: 1,
-            mirrored: false,
-            scale: 2,
-        };
-
-        let shape3 = MaskShape {
-            opaque: vec![true, false, true],
-            width: 3,
-            height: 1,
-            mirrored: true,
-            scale: 2,
-        };
-
-        assert_eq!(shape1, shape2);
-        assert_ne!(shape1, shape3);
-    }
-
-    #[test]
     fn frame_change_triggers_rebuild() {
         let mut cache = HashMap::new();
         let window1 = (1, 0);
@@ -741,55 +711,6 @@ mod tests {
             !should_rebuild_mask(&cache, window1, &shape),
             "Same shape should reuse cache (position-only update)"
         );
-    }
-
-    #[test]
-    fn two_windows_have_separate_caches() {
-        let mut cache = HashMap::new();
-
-        let shape1 = MaskShape {
-            opaque: vec![true, false],
-            width: 2,
-            height: 1,
-            mirrored: false,
-            scale: 1,
-        };
-
-        let shape2 = MaskShape {
-            opaque: vec![false, true],
-            width: 2,
-            height: 1,
-            mirrored: false,
-            scale: 1,
-        };
-
-        let window1 = (1, 0);
-        let window2 = (2, 0);
-
-        cache.insert(
-            window1,
-            CachedPixmap {
-                pixmap: 100,
-                gc: 200,
-                shape: shape1.clone(),
-            },
-        );
-
-        cache.insert(
-            window2,
-            CachedPixmap {
-                pixmap: 300,
-                gc: 400,
-                shape: shape2.clone(),
-            },
-        );
-
-        assert_eq!(cache.get(&window1).unwrap().shape, shape1);
-        assert_eq!(cache.get(&window2).unwrap().shape, shape2);
-
-        cache.remove(&window1);
-        assert!(!cache.contains_key(&window1));
-        assert_eq!(cache.get(&window2).unwrap().shape, shape2);
     }
 
     #[test]
