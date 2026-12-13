@@ -4,7 +4,6 @@
 use std::sync::atomic::{AtomicIsize, Ordering};
 
 use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow, SetForegroundWindow,
 };
@@ -34,23 +33,11 @@ pub fn remember_foreground(foreground: HWND, overlays: &[HWND]) {
     }
 }
 
-/// Fidget's own, minimized, or cloaked (another virtual desktop, a
-/// suspended app): no window to step aside to.
+/// Fidget's own or minimized: no window to step aside to. `visible_windows`
+/// already leaves out the cloaked ones.
 fn skipped(hwnd: HWND, own_pid: u32) -> bool {
-    let mut cloaked = 0u32;
-    // SAFETY: Win32 queries on a window from visible_windows' walk; cloaked
-    // is a live u32 the size passed.
-    unsafe {
-        owner_pid(hwnd) == own_pid
-            || IsIconic(hwnd) != 0
-            || (DwmGetWindowAttribute(
-                hwnd,
-                DWMWA_CLOAKED as u32,
-                (&mut cloaked as *mut u32).cast(),
-                std::mem::size_of::<u32>() as u32,
-            ) >= 0
-                && cloaked != 0)
-    }
+    // SAFETY: a plain query on a window from visible_windows' walk.
+    owner_pid(hwnd) == own_pid || unsafe { IsIconic(hwnd) } != 0
 }
 
 /// The overlay's last pill closed: give the keyboard back. Main thread.

@@ -11,6 +11,7 @@ use fidget_core::window_source::{Capabilities, Rect, WindowRect, WindowSource, W
 use crate::mcp_resources::WindowTitle;
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT, TRUE};
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowLongW, GetWindowRect, GetWindowTextW, IsWindowVisible, GWL_EXSTYLE,
     GWL_STYLE,
@@ -135,7 +136,9 @@ fn window_rect(hwnd: HWND, can_read_names: bool, overlays: &[u64]) -> Option<Win
     // SAFETY: GetWindowLongW on GWL_EXSTYLE reads the extended style bits.
     let ex_style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) };
 
-    if !counts_for_desktop(is_window_visible, style, ex_style, hwnd as u64, overlays) {
+    if !counts_for_desktop(is_window_visible, style, ex_style, hwnd as u64, overlays)
+        || is_cloaked(hwnd)
+    {
         return None;
     }
 
@@ -177,6 +180,24 @@ fn window_rect(hwnd: HWND, can_read_names: bool, overlays: &[u64]) -> Option<Win
     })
 }
 
+/// Whether DWM keeps the window off the screen (a suspended app, another
+/// virtual desktop) while `IsWindowVisible` still says yes. A failed query
+/// counts as not cloaked.
+fn is_cloaked(hwnd: HWND) -> bool {
+    let mut cloaked = 0u32;
+    // SAFETY: a plain query on a window handle; cloaked is a live u32 of the
+    // size passed.
+    let result = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED as u32,
+            (&mut cloaked as *mut u32).cast(),
+            std::mem::size_of::<u32>() as u32,
+        )
+    };
+    result >= 0 && cloaked != 0
+}
+
 /// Returns None when the title is empty or cannot be read.
 fn read_window_title(hwnd: HWND) -> Option<String> {
     const MAX_TITLE_LENGTH: usize = 512;
@@ -200,3 +221,6 @@ fn read_window_title(hwnd: HWND) -> Option<String> {
         Some(title)
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,7 +1,7 @@
 //! Windows keyboard hand-back choices, pure so they test on every OS.
 
 /// Where a step aside hands the keyboard: the first window, front to back,
-/// that `skip` keeps (not Fidget's, not minimized, not cloaked).
+/// that `skip` keeps (not Fidget's, not minimized).
 pub(super) fn step_aside_target(front_to_back: &[u64], skip: impl Fn(u64) -> bool) -> Option<u64> {
     front_to_back.iter().copied().find(|&w| !skip(w))
 }
