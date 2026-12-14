@@ -68,6 +68,7 @@
 //! a declared size can disagree with the art and a derived one cannot.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::director::Seeded;
@@ -420,7 +421,8 @@ pub struct Art {
     /// The frame as the package shipped it, for whatever encoding the
     /// renderer hands its webview.
     pub png: Vec<u8>,
-    pub mask: AlphaMask,
+    /// Shared, so a tick can hand it on without copying the pixels.
+    pub mask: Arc<AlphaMask>,
     /// The manifest's `frame_facing` for this frame, else its `facing`.
     pub facing: Facing,
 }
@@ -500,7 +502,7 @@ pub struct Drawn<'a> {
     /// variant-ring member the draw landed on. The renderer indexes art by this
     /// name, never by the one the engine asked with.
     pub animation: &'a str,
-    pub mask: &'a AlphaMask,
+    pub mask: &'a Arc<AlphaMask>,
     /// The frame's size in pixels, before any scaling.
     pub frame_size: (u32, u32),
     /// Which frame of the Animation is on screen.

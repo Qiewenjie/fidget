@@ -111,7 +111,7 @@ pub(super) fn resolve_animations(
                     frame,
                     Art {
                         png: bytes.clone(),
-                        mask,
+                        mask: mask.into(),
                         facing,
                     },
                 );

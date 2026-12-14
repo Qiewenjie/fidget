@@ -36,9 +36,9 @@ the optimization.
   Wayland, and macOS without Input Monitoring poll the cursor. The poll runs
   every 1 s (#718), or every 100 ms within 48 px of a sprite (#1347) or during
   a rest (#2339). **Keep:** if something must react to the cursor at rest,
-  wake the loop for it, or accept up to 100 ms of lag. On Windows, that lag
-  lets a fast press also reach the window below (#2355). #2364 proposes the
-  fix. `src-tauri/src/frame_loop.rs` `cursor_near_sprite`.
+  wake the loop for it, or accept up to 100 ms of lag. Don't make a press
+  depend on that read: on Windows the mouse hook decides each press (#2365).
+  `src-tauri/src/frame_loop.rs` `cursor_near_sprite`.
 - **Active ticks keep their deadline (#1133, #1165):** A moving tick counts
   from the last deadline, so a late wake shortens the next sleep. A still tick
   counts from the wake, which keeps it slower. **Keep:** never count a moving
@@ -125,6 +125,26 @@ the optimization.
 
 ## Input
 
+- **Who routes a press (#2355, #2365):** Windows, macOS, and X11 with XI2
+  hear every press in the session. So one press can reach both the window
+  below and a Character, whenever the overlay's input disagrees with the art at
+  the instant of the press.
+  - **Windows:** the mouse hook decides each press against this turn's art.
+  - **macOS:** the loop toggles the whole window's click-through from its last
+    cursor read. That read lags up to one tick with the event tap, and up to
+    1 s without it. In that gap a press reaches both, or neither if the cursor
+    just left the art. Not fixed yet.
+  - **X11:** the X server checks the XShape input region at press time. The
+    region can trail moving art by a tick, so a press at the art's edge can
+    reach both.
+  - **Wayland:** nothing sets an input region, so the overlay likely takes
+    every press on its display (untested). Fidget prefers XWayland when an X
+    server answers.
+
+  **Keep:** decide a press where the OS routes it, at the instant of the
+  press. Don't derive it from a polled cursor read.
+  `src-tauri/src/frame_loop.rs` `set_overlay_click_through`,
+  `src-tauri/src/platform/x11/overlay.rs` `update_input_region`.
 - **XI2 on X11 (#562, #1967):** Raw XI2 events on the root window wake the idle
   loop (#562). They're also the only button source (#1967). **Keep:** let
   motion only wake the loop. The loop reads the cursor position itself.
@@ -134,11 +154,14 @@ the optimization.
   TCC check every tick costs more than the tap saves. **Keep:** with no tap,
   idle back-off applies. `src-tauri/src/platform/macos/input_events.rs`
   `MOUSE_EVENTS`.
-- **Windows mouse hook for button edges (#2107):** A low-level hook wakes the
-  loop on button edges only. A wake on every move would tick the loop across
-  the desktop. **Keep:** return from the hook at once and call
-  `CallNextHookEx`. Hit-test a press where the button went down (`press_at`).
-  `src-tauri/src/platform/windows/input_events.rs` `spawn_press_listener`.
+- **Windows mouse hook decides presses (#2107, #2365):** A low-level hook wakes
+  the loop on button edges only. A move returns at once, before any lock. If a
+  press lands on a Character's art and no Fidget window above would take it,
+  the hook swallows the press and its release. **Keep:** in the hook, only look
+  things up and allocate nothing. Windows silently removes a hook that misses
+  its timeout, and then every press goes through. Hit-test a press where the
+  button went down.
+  `src-tauri/src/platform/windows/input_events.rs` `Hook::hear`.
 - **One cursor read per turn (#271):** The loop reads and scales the cursor
   once per turn. Hover and every hit-test share that read. **Keep:** use the
   same read in any new hit-test, so hover and press agree within a turn.

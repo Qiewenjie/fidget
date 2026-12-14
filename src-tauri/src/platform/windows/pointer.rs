@@ -11,9 +11,9 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use crate::platform::ButtonsDown;
 
 /// Both buttons from GetAsyncKeyState.
-/// High bit means pressed. Failure reads as nothing held. The overlay
-/// witness in `platform.rs` is the other half of the answer.
-pub fn buttons_down() -> ButtonsDown {
+/// High bit means pressed. Failure reads as nothing held. A press the mouse
+/// hook swallowed never shows here: `input_events::buttons_down` adds it.
+pub fn async_key_state() -> ButtonsDown {
     ButtonsDown {
         primary: button_down(VK_LBUTTON.into()),
         secondary: button_down(VK_RBUTTON.into()),

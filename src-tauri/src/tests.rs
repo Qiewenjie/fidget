@@ -372,7 +372,8 @@ fn only_the_bubble_owner_is_told_the_line_the_indicator_and_the_cue() {
         charge: None,
         digits: vec!["nod-off".to_string(), "wave".to_string()],
         mask: fidget_core::overlay::AlphaMask::from_png(PATCHY, 128)
-            .expect("the 2x2 fixture decodes"),
+            .expect("the 2x2 fixture decodes")
+            .into(),
     };
 
     let owner = SpritePlacement::new(&placed, right, 1);
@@ -483,7 +484,8 @@ fn only_the_bubble_owner_is_told_the_draft() {
         charge: None,
         digits: Vec::new(),
         mask: fidget_core::overlay::AlphaMask::from_png(PATCHY, 128)
-            .expect("the 2x2 fixture decodes"),
+            .expect("the 2x2 fixture decodes")
+            .into(),
     };
 
     assert_eq!(SpritePlacement::new(&placed, right, 1).qm, Some(&draft));

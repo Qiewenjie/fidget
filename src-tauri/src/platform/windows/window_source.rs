@@ -183,7 +183,7 @@ fn window_rect(hwnd: HWND, can_read_names: bool, overlays: &[u64]) -> Option<Win
 /// Whether DWM keeps the window off the screen (a suspended app, another
 /// virtual desktop) while `IsWindowVisible` still says yes. A failed query
 /// counts as not cloaked.
-fn is_cloaked(hwnd: HWND) -> bool {
+pub(super) fn is_cloaked(hwnd: HWND) -> bool {
     let mut cloaked = 0u32;
     // SAFETY: a plain query on a window handle; cloaked is a live u32 of the
     // size passed.

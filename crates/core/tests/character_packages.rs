@@ -1936,7 +1936,7 @@ fn black_mage_idle_breathes_rather_than_holding_one_image() {
         let (file, _) = character
             .art
             .iter()
-            .find(|(_, art)| std::ptr::eq(&art.mask, drawn.mask))
+            .find(|(_, art)| std::sync::Arc::ptr_eq(&art.mask, drawn.mask))
             .expect("the drawn mask is a package frame");
         shown.push(file.clone());
         if shown.len() == 750 {

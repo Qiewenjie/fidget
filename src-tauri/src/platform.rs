@@ -1260,15 +1260,53 @@ pub fn spawn_press_listener() -> Option<std::sync::mpsc::Receiver<()>> {
     windows::spawn_press_listener()
 }
 
-/// Windows: GetAsyncKeyState for both buttons, or the overlay latch. Both
-/// reads run every call, so each latch is consumed exactly once.
+#[cfg(not(unix))]
+pub(crate) use windows::DrawnArt;
+
+/// Each drawn Character's art this turn, for the mouse hook to hit-test a
+/// press against. Empty while no press should be kept from other windows.
+#[cfg(not(unix))]
+pub(crate) fn publish_art(art: Vec<DrawnArt>, cursor_scale: f64) {
+    windows::publish_art(art, cursor_scale);
+}
+
+/// A press the platform kept from every other window, at the point it began,
+/// in the cursor's pixels, and the Character it hit. The frame loop starts the
+/// grab or poke from it whatever its own hit-test says: nobody else will.
+#[cfg_attr(unix, allow(dead_code))]
+pub struct KeptPress {
+    pub at: (i32, i32),
+    pub on: std::sync::Arc<str>,
+}
+
+/// Consume the press the Windows mouse hook swallowed, if any.
+#[cfg(not(unix))]
+pub fn kept_press() -> Option<KeptPress> {
+    windows::kept_press()
+}
+
+/// Only the Windows mouse hook keeps a press from other windows.
+#[cfg(unix)]
+pub fn kept_press() -> Option<KeptPress> {
+    None
+}
+
+/// The cursor could not be read, so a release may have gone where the mouse
+/// hook cannot hear it. Ends any hold the hook keeps.
+#[cfg(not(unix))]
+pub fn cursor_lost() {
+    windows::cursor_lost();
+}
+
+/// Windows: the overlay latch, or what `windows::buttons_down` says. Every
+/// read runs every call, so each latch is consumed exactly once.
 #[cfg(not(unix))]
 pub fn buttons_down() -> ButtonsDown {
-    let session = windows::buttons_down();
     let overlay = overlay_buttons_down();
+    let windows = windows::buttons_down();
     ButtonsDown {
-        primary: overlay.primary || session.primary,
-        secondary: overlay.secondary || session.secondary,
+        primary: overlay.primary || windows.primary,
+        secondary: overlay.secondary || windows.secondary,
     }
 }
 

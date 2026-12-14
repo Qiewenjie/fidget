@@ -707,6 +707,8 @@ pub(crate) fn run_frame_loop(
             }
 
             let Ok(cursor) = app.cursor_position() else {
+                #[cfg(not(unix))]
+                platform::cursor_lost();
                 continue;
             };
 
@@ -831,16 +833,19 @@ pub(crate) fn run_frame_loop(
             };
             button_was_down = held;
             // A press is hit-tested where it began: a drag started within
-            // a tick has moved the cursor off the sprite by now.
-            let press_at = (button_edge == Some("down") || buttons.secondary)
-                .then(platform::press_point)
-                .flatten()
-                .map_or(cursor_at, |(x, y)| {
-                    (
-                        (f64::from(x) / cursor_scale).round() as i32,
-                        (f64::from(y) / cursor_scale).round() as i32,
-                    )
-                });
+            // a tick has moved the cursor off the sprite by now. One the
+            // Windows hook kept from every other window goes to the Character
+            // it hit, whatever this tick's art says.
+            let pressing = button_edge == Some("down") || buttons.secondary;
+            let recent = pressing.then(platform::press_point).flatten();
+            let kept = pressing.then(platform::kept_press).flatten();
+            let began = kept.as_ref().map(|kept| kept.at).or(recent);
+            let press_at = began.map_or(cursor_at, |(x, y)| {
+                (
+                    (f64::from(x) / cursor_scale).round() as i32,
+                    (f64::from(y) / cursor_scale).round() as i32,
+                )
+            });
 
             // Hover is told to the overlays and outlasts a frame that
             // drops the pixel under a still cursor. A press needs the pixel.
@@ -872,7 +877,7 @@ pub(crate) fn run_frame_loop(
                         })
                         .unwrap_or_default();
                     live.hovering = hovering;
-                    hit
+                    hit || kept.as_ref().is_some_and(|kept| *kept.on == *live.id)
                 })
                 .collect();
 
@@ -2626,8 +2631,28 @@ pub(crate) fn run_frame_loop(
                     } else {
                         Vec::new()
                     },
-                    mask: drawn.mask.clone(),
+                    mask: Arc::clone(drawn.mask),
                 });
+            }
+
+            // What the hook swallows a press on. A hidden Character is not
+            // there to press, and while a Character's menu is open a press
+            // anywhere has to reach the menu to close it.
+            #[cfg(not(unix))]
+            {
+                let mut art = Vec::new();
+                if presence.visible && lives.iter().all(|live| live.menu_hold.is_none()) {
+                    art = placed
+                        .iter()
+                        .map(|instance| platform::DrawnArt {
+                            id: instance.id.as_str().into(),
+                            mask: Arc::clone(&instance.mask),
+                            rect: instance.sprite,
+                            mirrored: instance.mirror < 0,
+                        })
+                        .collect();
+                }
+                platform::publish_art(art, cursor_scale);
             }
 
             assembler.poll_fast(riding);
@@ -2851,7 +2876,7 @@ pub(crate) fn run_frame_loop(
                                 let masks: Vec<fidget_core::overlay::AlphaMask> =
                                     sprites_on_overlay
                                         .iter()
-                                        .map(|instance| instance.mask.clone())
+                                        .map(|instance| (*instance.mask).clone())
                                         .collect();
                                 let mask_applied_clone = Arc::clone(&mask_applied);
                                 let last_mask_clone = Arc::clone(&last_mask);
@@ -4105,7 +4130,8 @@ mod tests {
             fidget_core::character::Art {
                 png: png.to_vec(),
                 mask: fidget_core::overlay::AlphaMask::from_png(png, 128)
-                    .expect("the fixture decodes"),
+                    .expect("the fixture decodes")
+                    .into(),
                 facing: fidget_core::character::Facing::Right,
             },
         );

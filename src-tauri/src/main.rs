@@ -763,7 +763,7 @@ struct Placed {
     /// joins the names with `/`.
     digits: Vec<String>,
     #[cfg_attr(target_os = "macos", allow(dead_code))]
-    mask: fidget_core::overlay::AlphaMask,
+    mask: std::sync::Arc<fidget_core::overlay::AlphaMask>,
 }
 
 /// Every Animation's frames as `data:` URLs, in play order. Paths would need
