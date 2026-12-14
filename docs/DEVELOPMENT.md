@@ -703,3 +703,4 @@ list shows no strip — GitHub's own entries for it are commit subjects and
 - [docs/SPEC.md](./SPEC.md): v1 scope and requirements
 - [docs/harness.md](./harness.md): Completers, Director environment, local model servers, and the MCP server
 - [docs/adr/](./adr/): Architecture Decision Records
+- [docs/OPTIMIZATIONS.md](./OPTIMIZATIONS.md): every non-trivial optimization and the invariant a change must keep

@@ -43,6 +43,7 @@ Single-context. Vocabulary is `GLOSSARY.md`. v1 scope and requirements are
 Before editing `docs/research/`, an ADR, `docs/SPEC.md`, `DESIGN.md` or
 `GLOSSARY.md`, check where that writing belongs. Research is anchored to the
 tree it read and does not follow `main`. See `docs/agents/docs.md`.
+A change to a listed optimization updates `docs/OPTIMIZATIONS.md`.
 
 ## Taking over the GUI
 
