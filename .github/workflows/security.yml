@@ -31,33 +31,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Find the latest cargo-audit
-        id: cargo-audit
-        # Unpinned on purpose: each release is picked up without a bump, at the
-        # cost of no checksum. crates.io refuses requests without a User-Agent.
-        run: |
-          version=$(curl -fsSL -A "fidget-ci (https://github.com/omesser/fidget)" \
-            https://crates.io/api/v1/crates/cargo-audit | jq -r '.crate.max_stable_version')
-          if [ -z "$version" ] || [ "$version" = null ]; then
-            echo "::error::crates.io returned no cargo-audit version"; exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Cache cargo-audit
-        id: cache
-        uses: actions/cache@v6.1.0
-        with:
-          path: ~/.cargo/bin/cargo-audit
-          key: cargo-audit-${{ runner.os }}-${{ steps.cargo-audit.outputs.version }}
-
       - name: Install cargo-audit
-        if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          VERSION: ${{ steps.cargo-audit.outputs.version }}
-        run: cargo install cargo-audit --locked --version "$VERSION"
+        uses: taiki-e/install-action@v2.90.17
+        with:
+          tool: cargo-audit
+          # Only the prebuilt binary whose checksum the action carries, never a
+          # compile.
+          fallback: none
 
+      # The advisory database is fetched fresh on every run.
       - name: Cargo audit
-        run: cargo audit
+        run: cargo-audit audit
 
   # Reads package-lock.json only; nothing is installed.
   npm-audit:
