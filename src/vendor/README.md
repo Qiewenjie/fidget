@@ -12,19 +12,19 @@ update the line below.
 
 ## `marked.esm.js`
 
-`marked@18.4.0`, `lib/marked.esm.js` — 90 lines, 56,581 bytes, no imports, no
+`marked@18.4.1`, `lib/marked.esm.js` — 91 lines, 58,868 bytes, no imports, no
 runtime dependencies.
 
 ```sh
-npm pack marked@18.4.0
-tar xzOf marked-18.4.0.tgz package/lib/marked.esm.js > src/vendor/marked.esm.js
+npm pack marked@18.4.1
+tar xzOf marked-18.4.1.tgz package/lib/marked.esm.js > src/vendor/marked.esm.js
 ```
 
 | | |
 | --- | --- |
-| sha256 (file) | `bf0068ef0cdeb934b4326fb2aa4fa76ef590537d967b24b9a9dd3bac38420371` |
-| sha256 (tarball) | `884ef2bbccd03318b73667dfdf2fea215bd5b9017f6eaca07ed72f302a815cfd` |
-| same file on a CDN | <https://cdn.jsdelivr.net/npm/marked@18.4.0/lib/marked.esm.js> |
+| sha256 (file) | `3a488bed1b0b13e29306b669ce92ad8cbaac56671d755231b3768affb1507e89` |
+| sha256 (tarball) | `1fff39e398ee8031cdb36acf7e9573885641553c69ffc60e40fc100924aeaad0` |
+| same file on a CDN | <https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.esm.js> |
 | licence | MIT |
 
 Used by `src/markdown.js`, and only through its token API — `Lexer.lex`. The
@@ -37,6 +37,6 @@ readable alternative is not the same library at a different price — it is
 pinning the 15.x line (2,189 lines, 71,905 bytes) and giving up three majors.
 What stands in for reading it: the version is pinned, the hash above matches
 the registry byte for byte, and marked publishes to npm with SLSA provenance
-(`npm view marked@18.4.0 dist.attestations`). The readable original is in
+(`npm view marked@18.4.1 dist.attestations`). The readable original is in
 `lib/marked.esm.js.map` in the same tarball, which is not vendored because
 nothing but a devtools session would read it.
