@@ -76,7 +76,7 @@ repos:
       # inline-table spacing, so CI reformats files a local env passes.
       - id: pretty-format-toml
         args: [--autofix, --no-sort]
-        additional_dependencies: ["toml-sort==0.26.0", "tomlrt==2.3.4"]
+        additional_dependencies: ["toml-sort==0.26.0", "tomlrt==2.3.5"]
         exclude: (^|/)Cargo\.lock$
       - id: pretty-format-yaml
         args: [--autofix, --indent, '2', '--offset', '2', --preserve-quotes]
