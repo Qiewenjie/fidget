@@ -108,7 +108,6 @@ fn a_behavior_of_expression_alone_plays_in_any_state() {
             then: None,
             weight: DEFAULT_WEIGHT,
             trigger: None,
-            not_in_manifest: false,
             idle_type: false,
         },
     )]));
@@ -129,7 +128,6 @@ fn a_behavior_that_chains_back_to_itself_still_ends() {
         then: Some(then.to_string()),
         weight: DEFAULT_WEIGHT,
         trigger: None,
-        not_in_manifest: false,
         idle_type: false,
     };
     let mut engine = Engine::new(Point { x: 100.0, y: 0.0 }).with_behaviors(BTreeMap::from([
@@ -771,7 +769,6 @@ fn director_proposal_defers_during_behavior_animation_mid_pass() {
                 then: None,
                 weight: DEFAULT_WEIGHT,
                 trigger: None,
-                not_in_manifest: false,
                 idle_type: false,
             },
         );
@@ -783,7 +780,6 @@ fn director_proposal_defers_during_behavior_animation_mid_pass() {
                 then: None,
                 weight: DEFAULT_WEIGHT,
                 trigger: None,
-                not_in_manifest: false,
                 idle_type: false,
             },
         );
@@ -795,7 +791,6 @@ fn director_proposal_defers_during_behavior_animation_mid_pass() {
                 then: None,
                 weight: DEFAULT_WEIGHT,
                 trigger: None,
-                not_in_manifest: false,
                 idle_type: false,
             },
         );
@@ -942,7 +937,6 @@ fn primitive_then_animation_starts_the_animation_after_the_pass() {
             then: Some("groom".to_string()),
             weight: DEFAULT_WEIGHT,
             trigger: None,
-            not_in_manifest: false,
             idle_type: false,
         },
     );
@@ -954,7 +948,6 @@ fn primitive_then_animation_starts_the_animation_after_the_pass() {
             then: None,
             weight: DEFAULT_WEIGHT,
             trigger: None,
-            not_in_manifest: false,
             idle_type: false,
         },
     );
@@ -1015,7 +1008,6 @@ fn animation_then_primitive_starts_after_the_animation_pass() {
             then: Some("greet".to_string()),
             weight: DEFAULT_WEIGHT,
             trigger: None,
-            not_in_manifest: false,
             idle_type: false,
         },
     );
@@ -1027,7 +1019,6 @@ fn animation_then_primitive_starts_after_the_animation_pass() {
             then: None,
             weight: DEFAULT_WEIGHT,
             trigger: None,
-            not_in_manifest: false,
             idle_type: false,
         },
     );

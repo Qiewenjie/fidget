@@ -100,8 +100,6 @@ pub struct ListInstancesResult {
 pub struct DenyList {
     /// Application names to exclude from sensing results.
     pub excluded_applications: Vec<String>,
-    /// Whether to filter out password fields (always true in practice).
-    pub filter_password_fields: bool,
 }
 
 impl DenyList {
@@ -437,7 +435,6 @@ mod tests {
     fn denylist_match_is_case_insensitive() {
         let denylist = DenyList {
             excluded_applications: vec!["1Password".to_string()],
-            filter_password_fields: true,
         };
 
         assert!(!denylist.allows("1password"));
@@ -585,7 +582,6 @@ mod tests {
         // rectangle stays. The name it would have hidden is withheld already.
         let excluding = DenyList {
             excluded_applications: vec!["Terminal".to_string()],
-            filter_password_fields: true,
         };
         assert_eq!(list_windows(&source, &excluding).windows.len(), 1);
     }

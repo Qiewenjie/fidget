@@ -123,7 +123,6 @@ pub fn publish_excluded(names: &[String]) {
 pub fn live_denylist() -> DenyList {
     DenyList {
         excluded_applications: EXCLUDED.lock().map(|e| e.clone()).unwrap_or_default(),
-        filter_password_fields: true,
     }
 }
 
@@ -154,7 +153,6 @@ mod tests {
     fn window_titles_keep_z_order_and_drop_denylist_matches() {
         let denylist = DenyList {
             excluded_applications: vec!["1Password".to_string()],
-            filter_password_fields: true,
         };
         let text = window_titles_text(
             [
@@ -171,7 +169,6 @@ mod tests {
     fn denylist_match_is_case_insensitive() {
         let denylist = DenyList {
             excluded_applications: vec!["keychain access".to_string()],
-            filter_password_fields: true,
         };
         let text = window_titles_text([window("Keychain Access", "login.keychain")], &denylist);
         assert_eq!(text, "");

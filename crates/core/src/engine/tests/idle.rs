@@ -14,7 +14,6 @@ fn a_behaviors_idle_keeps_one_clock_across_its_primitive_turns() {
             then: None,
             weight: DEFAULT_WEIGHT,
             trigger: None,
-            not_in_manifest: false,
             idle_type: false,
         },
     )]));

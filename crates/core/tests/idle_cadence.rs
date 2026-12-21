@@ -118,7 +118,6 @@ fn behavior(primitives: Vec<Primitive>, idle_type: bool) -> Behavior {
         then: None,
         weight: 10,
         trigger: None,
-        not_in_manifest: false,
         idle_type,
     }
 }

@@ -389,8 +389,6 @@ pub struct Behavior {
     pub weight: u32,
     /// When this Behavior may be picked, or `None` for any time at all.
     pub trigger: Option<Trigger>,
-    /// The Character manifest doesn't declare it; the loader added it.
-    pub not_in_manifest: bool,
     /// `type = "idle"`. This Behavior's `idle` steps use the Engine's idle
     /// loops and idle-gestures. Otherwise an `idle` step draws the loop ring
     /// and loops that member for the turn.
@@ -1555,7 +1553,6 @@ pub(crate) mod tests {
                 then: Some("settle".to_string()),
                 weight: DEFAULT_WEIGHT,
                 trigger: None,
-                not_in_manifest: false,
                 idle_type: false,
             }
         );
@@ -1578,7 +1575,6 @@ pub(crate) mod tests {
                 then: None,
                 weight: 4,
                 trigger: Some(Trigger::IdleOver(Duration::from_secs(120))),
-                not_in_manifest: false,
                 idle_type: false,
             }
         );

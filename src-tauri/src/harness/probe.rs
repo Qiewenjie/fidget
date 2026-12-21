@@ -391,7 +391,6 @@ fn answer_probe_calls(calls: std::sync::mpsc::Receiver<crate::mcp_http::Call>) {
             window_source: &fidget_core::window_source::StubWindowSource,
             denylist: DenyList {
                 excluded_applications: Vec::new(),
-                filter_password_fields: true,
             },
             roster: &[],
             expression: None,

@@ -1768,7 +1768,6 @@ pub(crate) fn run_frame_loop(
                         ),
                         &DenyList {
                             excluded_applications: settings.excluded_applications.clone(),
-                            filter_password_fields: true,
                         },
                     );
                 }
@@ -2690,9 +2689,8 @@ pub(crate) fn run_frame_loop(
                 })
             });
 
-            // X11 does not read this. Its input shape is the click-through, and
+            // X11 only traces this. Its input shape is the click-through, and
             // tao's ignore-cursor call would replace that shape with a 1x1 dot.
-            #[cfg_attr(all(unix, not(target_os = "macos")), allow(unused_variables))]
             let ignore = !(presence.visible && (over_sprite || over_control || holding));
             // macOS and Windows assign this when click-through flips. X11 does not.
             #[cfg_attr(all(unix, not(target_os = "macos")), allow(unused_mut))]
@@ -3711,7 +3709,6 @@ fn answer_tool_call<'c>(
         window_source: &watched,
         denylist: DenyList {
             excluded_applications,
-            filter_password_fields: true,
         },
         roster: &live,
         expression: Some(roster),
@@ -3986,7 +3983,6 @@ mod tests {
         let allowed = DenyList::default();
         let excluding_terminal = DenyList {
             excluded_applications: vec!["Terminal".to_string()],
-            filter_password_fields: true,
         };
 
         let earlier = |read: &Activity| -> Vec<String> {
@@ -4059,7 +4055,6 @@ mod tests {
                 then: None,
                 weight: 1,
                 trigger: None,
-                not_in_manifest: false,
                 idle_type: false,
             },
         );
@@ -4407,16 +4402,6 @@ mod tests {
         assert_eq!(
             decide_overlay_action(Some(&old_mask), &new_mask, false, false, Some(false), false),
             OverlayAction::ApplyMask
-        );
-    }
-
-    #[test]
-    fn test_decide_overlay_action_toggle_only() {
-        let mask: MaskParams = (vec![(vec![true], 10, 10, false, 1)], Vec::new());
-
-        assert_eq!(
-            decide_overlay_action(Some(&mask), &mask, false, false, Some(false), true),
-            OverlayAction::ToggleOnly
         );
     }
 

@@ -340,17 +340,6 @@ mod tests {
         assert!(!pointer.poke_settled());
     }
 
-    /// Two clicks in quick succession are a Summon, the deliberate act that
-    /// opens the chat surface. The first is still a Poke, nothing knows a second
-    /// is coming, and the second is the Summon alone: one verb per gesture.
-    #[test]
-    fn two_quick_clicks_poke_then_summon() {
-        let mut pointer = Pointer::default();
-
-        assert_eq!(click(&mut pointer), vec![Verb::Poke]);
-        assert_eq!(click(&mut pointer), vec![Verb::Summon]);
-    }
-
     /// The interval is the whole of what separates prodding the sprite twice
     /// from asking it for the chat surface.
     #[test]

@@ -264,7 +264,6 @@ fn a_deferred_proposal_takes_the_source_only_when_it_takes_the_screen() {
             then: None,
             weight: DEFAULT_WEIGHT,
             trigger: None,
-            not_in_manifest: false,
             idle_type: false,
         },
     );

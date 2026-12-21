@@ -473,7 +473,6 @@ mod tests {
                 then: None,
                 weight: 1,
                 trigger: None,
-                not_in_manifest: false,
                 idle_type: false,
             },
         );
@@ -485,7 +484,6 @@ mod tests {
                 then: None,
                 weight: 1,
                 trigger: None,
-                not_in_manifest: false,
                 idle_type: false,
             },
         );

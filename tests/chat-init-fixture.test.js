@@ -93,29 +93,3 @@ test("fixture Harness with slow initialize shows starting state", { skip: chrome
   assert.equal(result.composerPlaceholder, "Starting Hermes…", "composer shows starting placeholder");
   assert.equal(result.composerDisabled, true, "composer is disabled during init");
 });
-
-test("fixture Harness transitions from initializing to ready", { skip: true }, async () => {
-  const initializing = await paint(opening({ initializing: true }));
-  assert.equal(initializing.dataInitializing, "true", "starts with data-initializing true");
-  assert.match(initializing.title, /Initializing/, "shows initializing title");
-
-  const ready = await paint(opening({ alive: true, initializing: false }));
-  assert.equal(ready.landingHidden, true, "landing hidden when ready");
-  assert.equal(ready.composerDisabled, false, "composer enabled when ready");
-});
-
-test("fixture Harness transitions from initializing to failed", { skip: true }, async () => {
-  const initializing = await paint(opening({ initializing: true }));
-  assert.equal(initializing.dataInitializing, "true", "starts with data-initializing true");
-  assert.match(initializing.title, /Initializing/, "shows initializing title");
-
-  const failed = await paint(opening({
-    initializing: false,
-    failed: "hermes exited before initialize, exit status: 1"
-  }));
-  assert.equal(failed.landingHidden, false, "landing still visible when failed");
-  assert.equal(failed.dataInitializing, "false", "data-initializing false after failure");
-  assert.match(failed.title, /failed to start/, "shows failure title");
-  assert.match(failed.lede, /exited before initialize/, "lede shows failure reason");
-  assert.equal(failed.composerDisabled, true, "composer stays disabled after failure");
-});
