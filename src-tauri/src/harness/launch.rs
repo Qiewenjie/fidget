@@ -22,6 +22,19 @@ pub struct Launch {
 /// command line of the user's own. Keep the README Harness Support table in step.
 pub fn launch(value: Option<&str>) -> Option<Launch> {
     let value = value?.trim();
+    // The Muse adapter is built into this binary (`--muse-acp`, the same
+    // shape as `--mcp-stdio`), so the preset re-executes the app itself
+    // rather than naming a Harness the user installs. It then talks to the
+    // local Muse gadget bridge; see crates/muse-acp.
+    if value == "muse" {
+        let exe = std::env::current_exe()
+            .map(|path| path.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| "fidget".to_string());
+        return Some(Launch {
+            name: "muse".to_string(),
+            argv: vec![exe, "--muse-acp".to_string()],
+        });
+    }
     let (name, argv): (&str, Vec<&str>) = match value {
         "" => return None,
         // `@latest` is load-bearing. npx serves the first cache it built, and
@@ -108,6 +121,9 @@ impl Launch {
     /// The version flag for this launcher. npx presets probe npx itself; first-party
     /// CLIs probe their own binary.
     pub(super) fn version_flag(&self) -> &str {
+        if self.name == "muse" {
+            return "--version";
+        }
         match self.argv[0].as_str() {
             "npx" => "--version",
             "copilot" => "--version",
@@ -688,6 +704,9 @@ fn named_login(name: &str) -> Option<&'static str> {
         // The server has no login command. Its Google methods open the
         // browser themselves on `authenticate`, so Chat's buttons are the way in.
         "antigravity" => "Log in with Google from Chat",
+        // No login: the adapter dials the local Muse gadget bridge. The
+        // line names the two things that can actually be missing.
+        "muse" => "Start the Muse gadget bridge (127.0.0.1:18766), then check muse-bridge.json in the data folder",
         _ => return None,
     })
 }

@@ -26,6 +26,7 @@ tauri-plugin-updater = "2"
 tauri-plugin-autostart = "2"
 fidget-core = { path = "../crates/core" }
 fidget-mcp-server = { path = "../crates/mcp-server" }
+fidget-muse-acp = { path = "../crates/muse-acp" }
 serde = { version = "1", features = ["derive"] }
 # Character Package art reaches the webview as `data:` URLs; `src/cast.rs` says
 # why.

@@ -1267,6 +1267,7 @@ dependencies = [
  "ctrlc",
  "fidget-core",
  "fidget-mcp-server",
+ "fidget-muse-acp",
  "file-rotate",
  "futures-io",
  "gdk-pixbuf",
@@ -1323,6 +1324,13 @@ version = "0.11.1"
 dependencies = [
  "serde_json",
  "ureq",
+]
+
+[[package]]
+name = "fidget-muse-acp"
+version = "0.11.1"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

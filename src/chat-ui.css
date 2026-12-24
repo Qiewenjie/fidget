@@ -1723,6 +1723,17 @@ body {
   color: var(--antigravity-accent);
 }
 
+.empty .connect-btn[data-harness="muse"] {
+  border-color: color-mix(in srgb, var(--muse-accent) 25%, var(--ui-line));
+}
+.empty .connect-btn[data-harness="muse"]:hover {
+  background: color-mix(in srgb, var(--muse-accent) 10%, var(--ui-fill));
+  border-color: var(--muse-accent);
+}
+.empty .connect-btn[data-harness="muse"] .connect-icon {
+  color: var(--muse-accent);
+}
+
 .empty .settings-btn {
   width: 100%;
   display: flex;

@@ -972,6 +972,23 @@ fn main() {
         return;
     }
 
+    // The launcher probe runs `<exe> --version` before attaching a
+    // Harness; for the built-in Muse preset that exe is this one, so the
+    // flag answers here instead of opening the overlay.
+    if std::env::args().any(|arg| arg == "--version") {
+        println!("fidget {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+
+    // This process *is* the Muse ACP adapter: the `muse` Harness preset
+    // re-executes the app with this flag, and the adapter forwards turns
+    // to the local Muse gadget bridge (crates/muse-acp).
+    if std::env::args().any(|arg| arg == "--muse-acp") {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        fidget_muse_acp::main_from_args(&args);
+        return;
+    }
+
     // Before the builder, because the builder is where GTK initializes and GDK
     // reads GDK_BACKEND once, when it opens the display. A no-op off Linux.
     platform::prefer_x11_backend();

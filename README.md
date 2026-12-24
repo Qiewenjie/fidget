@@ -409,6 +409,12 @@ A Harness is the AI agent you attach, like Claude Code or Codex. What Fidget can
 <td>No (the Harness's limit).</td>
 </tr>
 <tr>
+<td nowrap width="170"><code>muse</code></td>
+<td><code>fidget --muse-acp</code> (built in)</td>
+<td>Built-in adapter to a local Muse gadget bridge on <code>127.0.0.1:18766</code>. The side-chat <code>session_id</code> is read from <code>muse-bridge.json</code> in the data folder, never compiled in. Chat only for now: the MCP servers handed to the session are ignored, so Fidget's action tools do not reach Muse yet.</td>
+<td>Yes, on the Muse side. The conversation lives in the Muse side chat the bridge points at.</td>
+</tr>
+<tr>
 <td nowrap width="170">anything else</td>
 <td>as typed, split on whitespace</td>
 <td>Any command that speaks ACP on stdio attaches.</td>

@@ -54,6 +54,12 @@ fn launch_table_names_the_four_shapes_and_leaves_http_alone_when_unset() {
     assert_eq!(antigravity.argv, ["agy_acp_server.par", "--uid="]);
     #[cfg(windows)]
     assert_eq!(antigravity.argv, ["agy_acp_server.exe"]);
+    // The Muse preset re-executes this binary as its own adapter.
+    let muse = launch(Some("muse")).unwrap();
+    assert_eq!(muse.name, "muse");
+    assert_eq!(muse.argv.len(), 2);
+    assert_eq!(muse.argv[1], "--muse-acp");
+    assert_eq!(muse.version_flag(), "--version");
     let custom = launch(Some("  my-agent --acp  --quiet ")).unwrap();
     assert_eq!(custom.name, "my-agent");
     assert_eq!(custom.argv, ["my-agent", "--acp", "--quiet"]);
@@ -1062,6 +1068,7 @@ fn every_named_harness_documents_a_login_for_the_users_own_terminal() {
         "opencode",
         "pi",
         "antigravity",
+        "muse",
     ] {
         assert!(launch(Some(name)).is_some(), "{name} is not a named row");
         let hint = login_hint(name);

@@ -531,7 +531,7 @@ pub const HARNESS_CUSTOM: &str = "Harness · Custom";
 /// can take, so it cannot collide with a Harness of that name.
 pub const HARNESS_CUSTOM_VALUE: &str = "custom";
 /// The named launch rows, in ADR-0022's order.
-pub const HARNESS_PRESETS: [&str; 10] = [
+pub const HARNESS_PRESETS: [&str; 11] = [
     "claude",
     "codex",
     "copilot",
@@ -542,6 +542,7 @@ pub const HARNESS_PRESETS: [&str; 10] = [
     "opencode",
     "pi",
     "antigravity",
+    "muse",
 ];
 
 /// The endpoints the Base URL picker names, as (group, name, host). vLLM and
@@ -990,7 +991,7 @@ fn completer_source_section() -> FormSection {
         heading: "AI source".to_string(),
         serves: None,
         comment: Some("Choose which \"AI brain\" answers: Model API or an attached Harness.".to_string()),
-        disclosure: Some(format!("Model API uses the HTTP endpoint below (base URL, model, and key). A Harness ({}, or Custom) attaches a child process and makes it the AI brain, and the HTTP rows stop driving. Standalone binaries (copilot, cursor-agent, goose, grok, hermes, opencode) need only their CLI on PATH. antigravity needs Google's agy_acp_server on PATH. Registry adapters (claude, codex, pi) require Node.js and npx. Apply is the one moment the attachment changes: Cancel restores both rows and leaves the running child alone.", HARNESS_PRESETS.join(", "))),
+        disclosure: Some(format!("Model API uses the HTTP endpoint below (base URL, model, and key). A Harness ({}, or Custom) attaches a child process and makes it the AI brain, and the HTTP rows stop driving. Standalone binaries (copilot, cursor-agent, goose, grok, hermes, opencode) need only their CLI on PATH. antigravity needs Google's agy_acp_server on PATH. Registry adapters (claude, codex, pi) require Node.js and npx. muse is built in: it dials the local Muse gadget bridge (127.0.0.1:18766), with the side-chat session_id read from muse-bridge.json in the data folder. Apply is the one moment the attachment changes: Cancel restores both rows and leaves the running child alone.", HARNESS_PRESETS.join(", "))),
         status: None,
         rows: vec![
             FormRow::Popup {
@@ -1001,7 +1002,7 @@ fn completer_source_section() -> FormSection {
                 options: harness_options(),
                 frozen,
                 batched: true,
-                disclosure: Some("Model API: the HTTP endpoint below. Harness · {name}: starts that Harness and makes it the AI brain. Standalone CLIs (copilot, cursor-agent, goose, grok, hermes, opencode) require only their binary on PATH. antigravity requires Google's agy_acp_server on PATH. Registry adapters (claude, codex, pi) also require Node.js and npx. Harness · Custom: the command line below. The line below this row shows what is attached and whether it is signed in. Apply commits the pick.".to_string()),
+                disclosure: Some("Model API: the HTTP endpoint below. Harness · {name}: starts that Harness and makes it the AI brain. Standalone CLIs (copilot, cursor-agent, goose, grok, hermes, opencode) require only their binary on PATH. antigravity requires Google's agy_acp_server on PATH. Registry adapters (claude, codex, pi) also require Node.js and npx. muse is built in and dials the local Muse gadget bridge. Harness · Custom: the command line below. The line below this row shows what is attached and whether it is signed in. Apply commits the pick.".to_string()),
                 status: source_status,
             },
             FormRow::InspectBlock {
@@ -3750,6 +3751,7 @@ pub(crate) mod tests {
                     "Harness · opencode",
                     "Harness · pi",
                     "Harness · antigravity",
+                    "Harness · muse",
                     "Harness · Custom"
                 ]
             );

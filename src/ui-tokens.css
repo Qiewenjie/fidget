@@ -82,6 +82,8 @@
   /* Google red. The blue, green, and yellow already sit on OpenCode,
      Codex, and Pi. */
   --antigravity-accent: #EA4335;
+  /* Muse bridge: a violet that sits apart from Hermes blue. */
+  --muse-accent: #B388F2;
 }
 
 [data-chat-palette="light"].chat-ui-minimal {
@@ -111,6 +113,7 @@
   --hermes-accent: #5A5ACF;
   --pi-accent: #B8854E;
   --antigravity-accent: #C5221F;
+  --muse-accent: #7B4FC9;
 }
 
 /* A dense monospace log. The clock is a narrow left gutter, the speaker

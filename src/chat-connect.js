@@ -12,6 +12,7 @@ const DISPLAY_NAMES = {
   hermes: "Hermes",
   pi: "Pi",
   antigravity: "Antigravity",
+  muse: "Muse",
 };
 
 // Harnesses with no login command to run. Their buttons are the only way in.

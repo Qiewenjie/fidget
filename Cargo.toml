@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/mcp-server", "crates/verify", "src-tauri"]
+members = ["crates/core", "crates/mcp-server", "crates/muse-acp", "crates/verify", "src-tauri"]
 
 [workspace.package]
 version = "0.11.1"
