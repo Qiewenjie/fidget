@@ -12,21 +12,23 @@
 //! says when a press began and ended. Each button's down and up event
 //! counters catch a click between two ticks, which the level misses. In the
 //! #1858 trace the counters saw every press the overlay saw, and presses it
-//! missed, so the overlay is not a third source here.
+//! missed, so the overlay is not a third source here. It is the gate: the
+//! session also hears presses that went to the window below (#2366).
 
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use block2::RcBlock;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSApplication, NSEvent, NSEventMask};
+use objc2_app_kit::{NSApplication, NSEvent, NSEventMask, NSEventType};
 use objc2_core_graphics::{
     CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventType, CGMouseButton,
 };
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSProcessInfo};
 
+use super::overlay_panel::is_overlay;
 use crate::platform::{trace_ms, ButtonsDown};
 
 /// Whether Control is held. The same state query as the buttons: no event tap.
@@ -150,6 +152,8 @@ struct Button {
     /// A press held at the baseline has no down. Both sources count its
     /// release, so this absorbs exactly that one release from each.
     held_at_start: bool,
+    /// Presses another window took, whose releases are not yet absorbed.
+    skipped: u64,
     down: bool,
 }
 
@@ -163,6 +167,7 @@ impl Button {
             uncounted: Edges::default(),
             told: Edges::default(),
             held_at_start: first.level,
+            skipped: 0,
             down: false,
         }
     }
@@ -199,11 +204,30 @@ impl Button {
     /// One edge per tick, so a press or a release that fit between two ticks
     /// still gets a tick of its own, and a double-click the counters report
     /// at once still reaches the frame loop as two presses.
-    fn step(&mut self, now: ButtonSample) -> bool {
+    ///
+    /// The session hears presses in every app. `delivery` says whether an
+    /// overlay got the one about to be told: one the window below took is
+    /// skipped, or it would also grab the Character (#2366).
+    fn step(&mut self, now: ButtonSample, mut delivery: impl FnMut() -> Delivery) -> bool {
         self.observe(now);
+        // Edges alternate, so while no told press is down the next release is
+        // a skipped press's.
+        while self.skipped > 0 && !self.down && self.releases() > self.told.ups {
+            self.told.ups += 1;
+            self.skipped -= 1;
+        }
         if !self.down && self.presses() > self.told.downs {
-            self.told.downs += 1;
-            self.down = true;
+            match delivery() {
+                Delivery::Overlay => {
+                    self.told.downs += 1;
+                    self.down = true;
+                }
+                Delivery::Elsewhere => {
+                    self.told.downs += 1;
+                    self.skipped += 1;
+                }
+                Delivery::NotYet => {}
+            }
         } else if self.down && self.releases() > self.told.ups {
             self.told.ups += 1;
             self.down = false;
@@ -227,10 +251,56 @@ fn merge(seen: &mut u64, uncounted: &mut u64, level_edge: bool, counted: u32) {
     *seen += u64::from(level_edge) + counted - repeats;
 }
 
+/// Where the press a step is about to tell went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Delivery {
+    /// AppKit handed it to an overlay.
+    Overlay,
+    /// Another window took it.
+    Elsewhere,
+    /// Not delivered yet. It may still come.
+    NotYet,
+}
+
+/// How long a press may wait for its mouse-down. Delivery measured at most
+/// 40 ms behind the session, so a press with none by then went elsewhere.
+const OVERLAY_DELIVERY_WAIT: Duration = Duration::from_millis(250);
+
+/// Pairs one button's presses with the mouse-downs AppKit handed an overlay.
+/// A delivery that came after its press was skipped pairs with the next press
+/// instead, which then counts as the overlay's: one wrong press, then in step.
+#[derive(Debug, Default)]
+struct OverlayPresses {
+    claimed: u64,
+    waiting_since: Option<Instant>,
+}
+
+impl OverlayPresses {
+    /// `delivered` is the overlay's running count of this button's mouse-downs.
+    fn delivery(&mut self, delivered: u64, now: Instant) -> Delivery {
+        if delivered > self.claimed {
+            self.claimed += 1;
+            self.waiting_since = None;
+            return Delivery::Overlay;
+        }
+        let since = *self.waiting_since.get_or_insert(now);
+        if now.duration_since(since) >= OVERLAY_DELIVERY_WAIT {
+            self.waiting_since = None;
+            return Delivery::Elsewhere;
+        }
+        Delivery::NotYet
+    }
+}
+
+/// Mouse-downs AppKit handed an overlay, left then right.
+static OVERLAY_DOWNS: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+
 struct Session {
     at: Instant,
     left: Button,
     right: Button,
+    left_overlay: OverlayPresses,
+    right_overlay: OverlayPresses,
 }
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
@@ -265,15 +335,24 @@ const PRESS_MASK: NSEventMask = NSEventMask::LeftMouseDown.union(NSEventMask::Ri
 
 /// Start noting which presses AppKit has delivered. Main thread, once.
 pub fn watch_delivered_presses() {
-    if MainThreadMarker::new().is_none() {
+    let Some(mtm) = MainThreadMarker::new() else {
         return;
-    }
+    };
     let now = NSProcessInfo::processInfo().systemUptime();
     DELIVERED_AT.store(now.to_bits(), Ordering::Relaxed);
-    let block = RcBlock::new(|event: NonNull<NSEvent>| {
+    let block = RcBlock::new(move |event: NonNull<NSEvent>| {
         // SAFETY: AppKit hands the monitor a live event.
-        let at = unsafe { event.as_ref() }.timestamp();
-        DELIVERED_AT.store(at.to_bits(), Ordering::Relaxed);
+        let event_ref = unsafe { event.as_ref() };
+        DELIVERED_AT.store(event_ref.timestamp().to_bits(), Ordering::Relaxed);
+        if event_ref
+            .window(mtm)
+            .is_some_and(|window| is_overlay(&window))
+        {
+            let button = usize::from(event_ref.r#type() == NSEventType::RightMouseDown);
+            OVERLAY_DOWNS[button].fetch_add(1, Ordering::Relaxed);
+            // An idle loop would otherwise tell this press up to a second late.
+            crate::doorbell::ring();
+        }
         event.as_ptr()
     });
     // SAFETY: main thread; the block hands back the event it was given.
@@ -334,6 +413,8 @@ pub fn buttons_down() -> ButtonsDown {
             at,
             left: Button::new(left),
             right: Button::new(right),
+            left_overlay: OverlayPresses::default(),
+            right_overlay: OverlayPresses::default(),
         });
         trace_start(left, right);
         return ButtonsDown::default();
@@ -341,9 +422,14 @@ pub fn buttons_down() -> ButtonsDown {
     let (left_before, right_before) = (state.left.last, state.right.last);
     let gap_ms = at.duration_since(state.at).as_secs_f64() * 1000.0;
     state.at = at;
+    let delivered = |button: usize| OVERLAY_DOWNS[button].load(Ordering::Relaxed);
     let buttons = control_click(ButtonsDown {
-        primary: state.left.step(left),
-        secondary: state.right.step(right),
+        primary: state
+            .left
+            .step(left, || state.left_overlay.delivery(delivered(0), at)),
+        secondary: state
+            .right
+            .step(right, || state.right_overlay.delivery(delivered(1), at)),
     });
     drop(session);
     trace_tick(
@@ -519,10 +605,106 @@ mod tests {
         ButtonSample { level, downs, ups }
     }
 
+    /// The level the frame loop is told, each sample answered by its own
+    /// delivery: whether an overlay got the press the step would tell.
+    fn gated(first: ButtonSample, ticks: &[(ButtonSample, Delivery)]) -> Vec<bool> {
+        let mut button = Button::new(first);
+        ticks
+            .iter()
+            .map(|&(now, delivery)| button.step(now, || delivery))
+            .collect()
+    }
+
+    /// The app below took the press: no Grab and no Poke, held or let go,
+    /// and the next press on the art is told as usual.
+    #[test]
+    fn a_press_another_window_took_is_never_told() {
+        use Delivery::{Elsewhere, Overlay};
+        assert_eq!(
+            gated(
+                sample(false, 4, 4),
+                &[
+                    (sample(true, 5, 4), Elsewhere),
+                    (sample(true, 5, 4), Elsewhere),
+                    (sample(false, 5, 5), Elsewhere),
+                    (sample(true, 6, 5), Overlay),
+                    (sample(false, 6, 6), Overlay),
+                ]
+            ),
+            vec![false, false, false, true, false]
+        );
+    }
+
+    /// AppKit hands the overlay its mouse-down a little after the session
+    /// sees the press. A tap let go before then is still one down tick.
+    #[test]
+    fn a_press_waits_for_its_delivery_and_keeps_its_up() {
+        use Delivery::{NotYet, Overlay};
+        assert_eq!(
+            gated(
+                sample(false, 4, 4),
+                &[
+                    (sample(true, 5, 4), NotYet),
+                    (sample(false, 5, 5), Overlay),
+                    (sample(false, 5, 5), Overlay),
+                ]
+            ),
+            vec![false, true, false]
+        );
+    }
+
+    /// A press that went elsewhere, released and pressed again inside one
+    /// tick: its release is not the new press's, which stays down.
+    #[test]
+    fn a_skipped_press_keeps_its_own_release() {
+        use Delivery::{Elsewhere, Overlay};
+        assert_eq!(
+            gated(
+                sample(false, 4, 4),
+                &[
+                    (sample(true, 5, 4), Elsewhere),
+                    (sample(true, 6, 5), Overlay),
+                    (sample(true, 6, 5), Overlay),
+                    (sample(false, 6, 6), Overlay),
+                ]
+            ),
+            vec![false, true, true, false]
+        );
+    }
+
+    #[test]
+    fn a_press_is_the_overlays_once_appkit_delivered_it() {
+        let at = Instant::now();
+        let mut presses = OverlayPresses::default();
+        assert_eq!(presses.delivery(0, at), Delivery::NotYet);
+        assert_eq!(presses.delivery(1, at), Delivery::Overlay);
+        // That delivery is spent: the next press waits for its own.
+        assert_eq!(presses.delivery(1, at), Delivery::NotYet);
+    }
+
+    #[test]
+    fn a_press_never_delivered_went_elsewhere_after_the_wait() {
+        let at = Instant::now();
+        let mut presses = OverlayPresses::default();
+        assert_eq!(presses.delivery(0, at), Delivery::NotYet);
+        let almost = at + OVERLAY_DELIVERY_WAIT - Duration::from_millis(1);
+        assert_eq!(presses.delivery(0, almost), Delivery::NotYet);
+        assert_eq!(
+            presses.delivery(0, at + OVERLAY_DELIVERY_WAIT),
+            Delivery::Elsewhere
+        );
+        // The next press waits afresh.
+        let later = at + 2 * OVERLAY_DELIVERY_WAIT;
+        assert_eq!(presses.delivery(0, later), Delivery::NotYet);
+    }
+
     /// The level the frame loop is told at each sample after the first.
     fn levels(samples: &[ButtonSample]) -> Vec<bool> {
         let mut button = Button::new(samples[0]);
-        samples[1..].iter().map(|&now| button.step(now)).collect()
+        samples[1..]
+            .iter()
+            .map(|&now| button.step(now, || Delivery::Overlay))
+            .collect()
     }
 
     #[test]
@@ -633,7 +815,7 @@ mod tests {
                 let (mut t, mut quiet, mut clicked) = (0, Vec::new(), vec![held]);
                 while t < click + 7 * SLOWEST_POLL {
                     t += interval.unwrap_or_else(|| POLLS[roll(&mut rng, 3) as usize]);
-                    let told = button.step(read(t));
+                    let told = button.step(read(t), || Delivery::Overlay);
                     if t > click {
                         clicked.push(told);
                     } else if t > settled {
@@ -758,7 +940,9 @@ mod tests {
         let at = Point { x: 100.0, y: 100.0 };
         let verbs: Vec<_> = samples[1..]
             .iter()
-            .flat_map(|&now| pointer.update(true, button.step(now), false, at, 16))
+            .flat_map(|&now| {
+                pointer.update(true, button.step(now, || Delivery::Overlay), false, at, 16)
+            })
             .collect();
         assert_eq!(verbs, vec![Verb::Poke, Verb::Summon]);
     }
@@ -782,7 +966,9 @@ mod tests {
         let at = Point { x: 100.0, y: 100.0 };
         let verbs: Vec<_> = samples[1..]
             .iter()
-            .flat_map(|&now| pointer.update(true, button.step(now), false, at, 16))
+            .flat_map(|&now| {
+                pointer.update(true, button.step(now, || Delivery::Overlay), false, at, 16)
+            })
             .collect();
         assert_eq!(verbs, vec![Verb::Poke, Verb::Summon]);
     }
@@ -796,7 +982,13 @@ mod tests {
         let mut at = Point { x: 100.0, y: 100.0 };
         let mut verbs = Vec::new();
         for &now in &before[1..] {
-            verbs.extend(pointer.update(false, button.step(now), false, at, 16));
+            verbs.extend(pointer.update(
+                false,
+                button.step(now, || Delivery::Overlay),
+                false,
+                at,
+                16,
+            ));
         }
         let ButtonSample { downs, ups, .. } = before[before.len() - 1];
         let held = [(sample(true, downs, ups), 20.0); 10];
@@ -805,7 +997,13 @@ mod tests {
         let counted = [(sample(false, downs + 1, ups + 1), 0.0); 3];
         for (now, step) in held.into_iter().chain(let_go).chain(still).chain(counted) {
             at.x += step;
-            verbs.extend(pointer.update(true, button.step(now), false, at, 16));
+            verbs.extend(pointer.update(
+                true,
+                button.step(now, || Delivery::Overlay),
+                false,
+                at,
+                16,
+            ));
         }
         verbs.retain(|verb| !matches!(verb, Verb::Grab));
         verbs
@@ -954,7 +1152,7 @@ mod tests {
         for step in &steps[1..] {
             match *step {
                 Step::Tick(now, control) => {
-                    let primary = left.step(now);
+                    let primary = left.step(now, || Delivery::Overlay);
                     let buttons;
                     (press, buttons) = fold(
                         press,

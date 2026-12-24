@@ -71,6 +71,12 @@ fn overlay_panel_class() -> &'static AnyClass {
     })
 }
 
+/// Whether `window` is an overlay: only `configure_overlay` gives a window
+/// this class.
+pub(super) fn is_overlay(window: &AnyObject) -> bool {
+    std::ptr::eq(window.class(), overlay_panel_class())
+}
+
 /// Make the overlay a floating, non-activating panel that follows the user
 /// across Spaces and stays out of the application switcher. Capturable by
 /// default (ADR-0024); Presence or `FIDGET_CAPTURABLE=0` excludes it.

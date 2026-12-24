@@ -130,10 +130,12 @@ the optimization.
   below and a Character, whenever the overlay's input disagrees with the art at
   the instant of the press.
   - **Windows:** the mouse hook decides each press against this turn's art.
-  - **macOS:** the loop toggles the whole window's click-through from its last
-    cursor read. That read lags up to one tick with the event tap, and up to
-    1 s without it. In that gap a press reaches both, or neither if the cursor
-    just left the art. Not fixed yet.
+  - **macOS (#2366):** the loop toggles the whole window's click-through from
+    its last cursor read, which lags up to one tick with the event tap and up
+    to 1 s without it. A press the session hears counts only once AppKit hands
+    its mouse-down to an overlay, so a press the window below took never also
+    grabs. In the lag, a press on art the cursor just reached goes only to the
+    window below, and one where it just left reaches neither.
   - **X11:** the X server checks the XShape input region at press time. The
     region can trail moving art by a tick, so a press at the art's edge can
     reach both.
@@ -144,6 +146,7 @@ the optimization.
   **Keep:** decide a press where the OS routes it, at the instant of the
   press. Don't derive it from a polled cursor read.
   `src-tauri/src/frame_loop.rs` `set_overlay_click_through`,
+  `src-tauri/src/platform/macos/pointer.rs` `OverlayPresses`,
   `src-tauri/src/platform/x11/overlay.rs` `update_input_region`.
 - **XI2 on X11 (#562, #1967):** Raw XI2 events on the root window wake the idle
   loop (#562). They're also the only button source (#1967). **Keep:** let
