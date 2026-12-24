@@ -3,6 +3,8 @@ name: Release
 on:
   release:
     types: [published]
+  push:
+    branches: [muse-bridge]
   # checkov:skip=CKV_GHA_7:string dispatch inputs reach the shell through env and must match semver before use
   workflow_dispatch:
     inputs:
@@ -54,6 +56,7 @@ jobs:
         shell: bash
         env:
           RELEASE: ${{ github.event_name == 'release' }}
+          PUSH: ${{ github.event_name == 'push' }}
           LINUX: ${{ inputs.linux }}
           MACOS: ${{ inputs.macos }}
           WINDOWS: ${{ inputs.windows }}
@@ -64,7 +67,7 @@ jobs:
           # 22.04, not latest (as of 2026-10): the AppImage needs the build host's glibc,
           # and the AppImage catalog tests on 22.04. webkit2gtk-4.1 rules out older.
           wanted "$LINUX"   && entries+=('{"os":"ubuntu-22.04","bundles":"appimage,deb","key":"linux"}')
-          wanted "$WINDOWS" && entries+=('{"os":"windows-latest","bundles":"nsis","key":"windows"}')
+          if [ "$PUSH" = true ] || wanted "$WINDOWS"; then entries+=('{"os":"windows-latest","bundles":"nsis","key":"windows"}'); fi
           if [ ${#entries[@]} -eq 0 ]; then
             echo "::error::no platform selected: tick at least one of linux, macos, windows"
             exit 1
@@ -166,6 +169,34 @@ jobs:
           tagName: ${{ github.event.release.tag_name }}
           uploadWorkflowArtifacts: true
           args: --bundles ${{ matrix.bundles }} --config '{"version":"${{ steps.ver.outputs.version }}"}'
+
+      - name: Assemble the portable Windows package
+        if: matrix.key == 'windows'
+        shell: pwsh
+        run: |
+          cargo build -p fidget-muse-acp --release
+          $stage = "portable/fidget-muse"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item target/release/fidget.exe $stage
+          Copy-Item target/release/fidget-muse-acp.exe $stage
+          Copy-Item -Recurse characters $stage
+          Copy-Item packaging/portable/* $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "fidget-muse-portable-${{ steps.ver.outputs.version }}.zip"
+          Get-Item "fidget-muse-portable-${{ steps.ver.outputs.version }}.zip" | Select-Object Name, Length
+
+      - name: Publish the portable package as a prerelease asset
+        if: matrix.key == 'windows' && github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $zip = Get-Item "fidget-muse-portable-*.zip"
+          $installer = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          gh release view muse-bridge-build *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create muse-bridge-build --prerelease --title "Fidget + Muse bridge (portable build)" --notes "Windows portable package with the built-in muse Harness. Unzip anywhere and run start-fidget-muse.bat. See README-portable.md inside."
+          }
+          gh release upload muse-bridge-build $zip.FullName $installer.FullName --clobber
 
   homebrew:
     needs: package
