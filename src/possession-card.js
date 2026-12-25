@@ -4,19 +4,19 @@
 
 import { crossedDrag } from "./quick-message.js";
 
-const POSSESSION_HEADING = "Manually drive the fidget on your screen";
+const POSSESSION_HEADING = "手动操控屏幕上的小家伙";
 
-const PAUSED_HEADING = "Paused";
+const PAUSED_HEADING = "已暂停";
 
-const FOCUS_PRESSED_LABEL = "Focused";
+const FOCUS_PRESSED_LABEL = "已聚焦";
 
-const FOCUS_RAISED_LABEL = "Focus";
+const FOCUS_RAISED_LABEL = "聚焦";
 
 // Both states name the action, since the visible label is one word.
-const FOCUS_ARIA_LABEL = "Click to focus";
+const FOCUS_ARIA_LABEL = "点击聚焦";
 
 // The button carries the Esc hint, so the bindings list does not repeat it.
-const RELEASE_LABEL = "Release Possession (Esc)";
+const RELEASE_LABEL = "结束接管 (Esc)";
 
 // Clear of the screen edge, on the display the sprite stands on. The card
 // stays put while the sprite walks, so the background under it stays visible.
@@ -25,10 +25,10 @@ const POSSESSION_INSET = 16;
 // Digit rows are the list the Shell already mapped, in that order. The card
 // only numbers them.
 const KEYS = [
-  ["← →", "Walk"],
-  ["↑ ↓", "Climb"],
-  ["↓", "Drop"],
-  ["Space", "Jump"],
+  ["← →", "行走"],
+  ["↑ ↓", "攀爬"],
+  ["↓", "落下"],
+  ["Space", "跳跃"],
 ];
 
 // Walk and Jump are written as labels. An Animation name is a key (`nod-off`).

@@ -81,7 +81,7 @@ pub(crate) fn turn_timeout_placeholder() -> String {
 }
 
 /// What every caller is told when the child is gone.
-pub(crate) const LOST: &str = "harness exited";
+pub(crate) const LOST: &str = "Harness 已退出";
 
 /// What Settings and the Chat surface can say about the attachment.
 #[derive(Clone, Debug, Default, Serialize)]

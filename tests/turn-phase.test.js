@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import { STALL_MS, idlePhase, phaseLine, reducePhase } from "../src/turn-phase.js";
 
-const stall = `No news for ${STALL_MS / 1000}s`;
+const stall = `已有 ${STALL_MS / 1000} 秒没有新消息`;
 
 function at(events, now) {
   let state = idlePhase();
@@ -16,7 +16,7 @@ function at(events, now) {
 }
 
 test("a turn with no tool call is waiting", () => {
-  assert.equal(at([{ type: "open", at: 0 }], 0), "Waiting");
+  assert.equal(at([{ type: "open", at: 0 }], 0), "等待中");
 });
 
 test("a tool call in progress names its title", () => {
@@ -28,7 +28,7 @@ test("a tool call in progress names its title", () => {
       ],
       10,
     ),
-    "Running: Read file",
+    "正在运行：Read file",
   );
 });
 
@@ -42,7 +42,7 @@ test("the latest call still running is the one the line names", () => {
       ],
       2,
     ),
-    "Running: cargo test",
+    "正在运行：cargo test",
   );
 });
 
@@ -55,7 +55,7 @@ test("a call that has not started leaves the turn waiting", () => {
       ],
       1,
     ),
-    "Waiting",
+    "等待中",
   );
 });
 
@@ -69,7 +69,7 @@ test("a finished call leaves the turn waiting", () => {
       ],
       2,
     ),
-    "Waiting",
+    "等待中",
   );
 });
 
@@ -79,7 +79,7 @@ test("silence for the stall threshold says so, and any update clears it", () => 
     { type: "tool", at: 0, id: "t1", title: "Read file", status: "in_progress" },
   ];
   assert.equal(at(open, STALL_MS), stall);
-  assert.equal(at([...open, { type: "news", at: STALL_MS }], STALL_MS), "Running: Read file");
+  assert.equal(at([...open, { type: "news", at: STALL_MS }], STALL_MS), "正在运行：Read file");
 });
 
 test("a typed turn drops calls that arrived while nothing was open", () => {
@@ -91,7 +91,7 @@ test("a typed turn drops calls that arrived while nothing was open", () => {
       ],
       2,
     ),
-    "Waiting",
+    "等待中",
   );
 });
 
@@ -104,7 +104,7 @@ test("a call that arrives before the turn opens is named once it does", () => {
       ],
       2,
     ),
-    "Running: Read file",
+    "正在运行：Read file",
   );
 });
 

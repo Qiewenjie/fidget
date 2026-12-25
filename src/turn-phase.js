@@ -41,7 +41,7 @@ export function phaseLine(state, now) {
     return "";
   }
   if (now - state.lastAt >= STALL_MS) {
-    return `No news for ${STALL_MS / 1000}s`;
+    return `已有 ${STALL_MS / 1000} 秒没有新消息`;
   }
   let running = null;
   for (const id of state.order) {
@@ -51,7 +51,7 @@ export function phaseLine(state, now) {
     }
   }
   if (running) {
-    return `Running: ${running.title || "tool"}`;
+    return `正在运行：${running.title || "工具"}`;
   }
-  return "Waiting";
+  return "等待中";
 }

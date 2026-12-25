@@ -33,18 +33,18 @@ function npxOpening(name) {
 
 test("HTTP Completer mode can answer when configured and on", () => {
   assert.equal(canAnswer(http), true);
-  assert.equal(composerPlaceholder(http), "Ask bmo…");
+  assert.equal(composerPlaceholder(http), "问 bmo…");
 });
 
 test("a missing npx launcher cannot answer, for every adapter preset", () => {
   for (const name of ["claude", "codex", "pi"]) {
     const opening = npxOpening(name);
     assert.equal(canAnswer(opening), false, name);
-    assert.equal(composerPlaceholder(opening), "Nothing can answer yet", name);
+    assert.equal(composerPlaceholder(opening), "还没有能回答的", name);
     const copy = landingCopy(opening);
-    assert.match(copy.title, /needs `npx`/, name);
-    assert.match(copy.lede, /`npx` is not installed/, name);
-    assert.match(copy.lede, /does not bundle `npx`/, name);
+    assert.match(copy.title, /需要 `npx`/, name);
+    assert.match(copy.lede, /`npx` 尚未安装/, name);
+    assert.match(copy.lede, /不自带 `npx`/, name);
     assert.equal(copy.command, null, name);
   }
 });
@@ -65,9 +65,9 @@ test("a missing first-party CLI names that binary, not npx", () => {
       },
     };
     const copy = landingCopy(opening);
-    assert.match(copy.title, new RegExp(`needs \`${name}\``), name);
-    assert.match(copy.lede, new RegExp(`\`${name}\` is not installed`), name);
-    assert.match(copy.lede, new RegExp(`does not bundle \`${name}\``), name);
+    assert.match(copy.title, new RegExp(`需要 \`${name}\``), name);
+    assert.match(copy.lede, new RegExp(`\`${name}\` 尚未安装`), name);
+    assert.match(copy.lede, new RegExp(`不自带 \`${name}\``), name);
     assert.doesNotMatch(copy.lede, /`npx`/, name);
   }
 });
@@ -77,11 +77,11 @@ test("a missing launcher names the install page the opening carries, and only th
   const opening = npxOpening("codex");
   assert.equal(
     landingCopy({ ...opening, harness: { ...opening.harness, install: "https://nodejs.org/" } }).lede,
-    "`npx` is not installed. Fidget does not bundle `npx`. Install from https://nodejs.org/. Then press Codex again, or pick a different Harness below.",
+    "`npx` 尚未安装。Fidget 不自带 `npx`。 可从 https://nodejs.org/ 安装。 然后再次点击 Codex，或在下方选择其他 Harness。",
   );
   assert.equal(
     landingCopy(opening).lede,
-    "`npx` is not installed. Fidget does not bundle `npx`. Then press Codex again, or pick a different Harness below.",
+    "`npx` 尚未安装。Fidget 不自带 `npx`。 然后再次点击 Codex，或在下方选择其他 Harness。",
   );
 });
 
@@ -93,8 +93,8 @@ test("a named Harness that has not come up stays on the landing", () => {
     harness_name: "hermes",
     harness: { name: "hermes", session: null, alive: false, login: null },
   });
-  assert.equal(copy.title, "Hermes is not running");
-  assert.match(copy.lede, /Static weights/);
+  assert.equal(copy.title, "Hermes 未运行");
+  assert.match(copy.lede, /静态权重/);
 });
 
 test("a launcher that failed preflight gets the Harness error landing with the probe it ran", () => {
@@ -113,9 +113,9 @@ test("a launcher that failed preflight gets the Harness error landing with the p
   };
   assert.equal(canAnswer(opening), false);
   const copy = landingCopy(opening);
-  assert.equal(copy.kicker, "Harness error");
-  assert.equal(copy.title, "Claude Code couldn't start");
-  assert.equal(copy.lede, "It timed out after 3.0s, and printed nothing.");
+  assert.equal(copy.kicker, "Harness 出错");
+  assert.equal(copy.title, "Claude Code 启动失败");
+  assert.equal(copy.lede, "它 timed out after 3.0s，且没有任何输出。");
   assert.deepEqual(copy.failure, { command: "npx --version", output: null, nodeCheck: "node --version" });
 });
 
@@ -138,15 +138,15 @@ test("a launcher that died at startup names why on the landing", () => {
   });
   assert.equal(canAnswer(opening), false);
   const copy = landingCopy(opening);
-  assert.equal(copy.kicker, "Harness error");
-  assert.equal(copy.title, "Codex couldn't start");
-  assert.equal(copy.lede, "It exited before initialize, signal: 6 (SIGABRT). This is what it printed:");
+  assert.equal(copy.kicker, "Harness 出错");
+  assert.equal(copy.title, "Codex 启动失败");
+  assert.equal(copy.lede, "它 exited before initialize, signal: 6 (SIGABRT)。以下是它的输出：");
   assert.deepEqual(copy.failure, {
     command: "npx -y @agentclientprotocol/codex-acp@latest",
     output: "dyld[0]: Library not loaded: /opt/homebrew/opt/llhttp/lib/libllhttp.9.3.dylib",
     nodeCheck: "node --version",
   });
-  assert.equal(copy.next, "Fix the error above, then pick it again, or pick a different Harness below.");
+  assert.equal(copy.next, "修复上面的错误后重新选择它，或在下方选择其他 Harness。");
 });
 
 test("a custom launcher line is titled as the Harness, and its path stays in the Command box", () => {
@@ -157,7 +157,7 @@ test("a custom launcher line is titled as the Harness, and its path stays in the
   };
   opening.harness.name = "/opt/tools/bin/my-agent";
   const copy = landingCopy(opening);
-  assert.equal(copy.title, "Harness couldn't start");
+  assert.equal(copy.title, "Harness 启动失败");
   assert.equal(copy.failure.command, line);
   assert.doesNotMatch(copy.lede + copy.next, /my-agent/);
 });
@@ -166,7 +166,7 @@ test("a launcher that died silently says it printed nothing", () => {
   const copy = landingCopy(
     diedOpening({ command: "hermes acp", reason: "exited before initialize", output: "", node_check: null }),
   );
-  assert.equal(copy.lede, "It exited before initialize, and printed nothing.");
+  assert.equal(copy.lede, "它 exited before initialize，且没有任何输出。");
   assert.deepEqual(copy.failure, { command: "hermes acp", output: null, nodeCheck: null });
 });
 
@@ -193,15 +193,15 @@ test("initializing Harness gates chat and shows clear state", () => {
     },
   };
   assert.equal(canAnswer(opening), false, "chat is gated during initialization");
-  assert.equal(composerPlaceholder(opening), "Starting Hermes…");
+  assert.equal(composerPlaceholder(opening), "正在启动 Hermes…");
   const copy = landingCopy(opening);
-  assert.equal(copy.title, "Initializing Hermes…");
-  assert.match(copy.lede, /starting up/i);
-  assert.match(copy.lede, /download/i);
-  assert.match(copy.lede, /can take a while/i);
-  assert.match(copy.lede, /when the Harness answers/i);
+  assert.equal(copy.title, "正在初始化 Hermes…");
+  assert.match(copy.lede, /正在启动/);
+  assert.match(copy.lede, /下载/);
+  assert.match(copy.lede, /可能要等一会儿/);
+  assert.match(copy.lede, /Harness 响应后/);
   assert.doesNotMatch(copy.lede, /\d+\s*[–-]\s*\d+\s*seconds/i);
-  assert.doesNotMatch(copy.lede, /not running/);
+  assert.doesNotMatch(copy.lede, /未运行/);
 });
 
 test("needs-auth still names the login command", () => {
@@ -218,11 +218,11 @@ test("needs-auth still names the login command", () => {
       login: "codex login",
     },
   });
-  assert.equal(copy.title, "Codex needs login");
-  assert.equal(copy.lede, "Codex is running but not signed in. Sign in, then press Retry, or pick a different Harness below.");
+  assert.equal(copy.title, "Codex 需要登录");
+  assert.equal(copy.lede, "Codex 正在运行但尚未登录。登录后点击重试，或在下方选择其他 Harness。");
   assert.equal(copy.command, "codex login");
   assert.equal(copy.signInLabel, null);
-  assert.equal(copy.hint, "Run this in a terminal:");
+  assert.equal(copy.hint, "在终端运行：");
 });
 
 // Retry re-asks the Harness already picked, so only the login state offers it.
@@ -238,8 +238,8 @@ test("only the needs-login landing offers Retry", () => {
   };
   const copy = landingCopy(login);
   assert.equal(copy.retry, true);
-  assert.equal(copy.title, "Claude Code needs login");
-  assert.equal(copy.lede, "Claude Code is running but not signed in. Sign in, then press Retry, or pick a different Harness below.");
+  assert.equal(copy.title, "Claude Code 需要登录");
+  assert.equal(copy.lede, "Claude Code 正在运行但尚未登录。登录后点击重试，或在下方选择其他 Harness。");
   assert.equal(copy.command, "claude /login");
   assert.deepEqual(copy.signIn, []);
 
@@ -284,11 +284,11 @@ test("needs-login offers agent sign-in beside the terminal command", () => {
   const copy = landingCopy(opening);
   assert.equal(copy.retry, true);
   assert.equal(copy.command, "codex login");
-  assert.equal(copy.signInLabel, "Login using:");
-  assert.equal(copy.hint, "Or run this in a terminal:");
+  assert.equal(copy.signInLabel, "登录方式：");
+  assert.equal(copy.hint, "或在终端运行：");
   assert.equal(
     copy.signInWaiting,
-    "Finish signing in in your browser. Any code on that page came from Codex, so continue only if you just clicked this button.",
+    "在浏览器里完成登录。该页面上的任何代码都来自 Codex，只有你刚点击了这个按钮时才继续。",
   );
   assert.deepEqual(copy.signIn, [
     { id: "chatgpt", label: "ChatGPT" },
@@ -302,7 +302,7 @@ test("needs-login offers agent sign-in beside the terminal command", () => {
   const bareCopy = landingCopy(bare);
   assert.equal(bareCopy.command, "codex login");
   assert.equal(bareCopy.signInLabel, null);
-  assert.equal(bareCopy.hint, "Run this in a terminal:");
+  assert.equal(bareCopy.hint, "在终端运行：");
   assert.equal(bareCopy.signInWaiting, null);
   assert.deepEqual(bareCopy.signIn, []);
 
@@ -337,10 +337,10 @@ test("Antigravity signs in from its buttons and names no terminal command", () =
     },
   };
   const copy = landingCopy(opening);
-  assert.equal(copy.title, "Antigravity needs login");
-  assert.equal(copy.lede, "Antigravity is running but not signed in. Sign in, or pick a different Harness below.");
+  assert.equal(copy.title, "Antigravity 需要登录");
+  assert.equal(copy.lede, "Antigravity 正在运行但尚未登录。请登录，或在下方选择其他 Harness。");
   assert.equal(copy.retry, true);
-  assert.equal(copy.signInLabel, "Login using:");
+  assert.equal(copy.signInLabel, "登录方式：");
   assert.equal(copy.command, null);
   assert.deepEqual(
     copy.signIn.map((action) => action.id),
@@ -351,7 +351,7 @@ test("Antigravity signs in from its buttons and names no terminal command", () =
 test("unconfigured and switched-off copy is unchanged", () => {
   assert.equal(
     landingCopy({ configured: false, enabled: false }).title,
-    "Connect a Harness to get started",
+    "连接一个 Harness 开始使用",
   );
   assert.equal(
     landingCopy({
@@ -360,7 +360,7 @@ test("unconfigured and switched-off copy is unchanged", () => {
       harness_name: "codex",
       harness: { name: "codex", alive: false, missing: "npx" },
     }).title,
-    "Chat is switched off",
+    "聊天已关闭",
   );
 });
 

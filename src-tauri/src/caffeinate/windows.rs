@@ -22,7 +22,7 @@ use windows_sys::Win32::System::Threading::{
 };
 
 /// The reason `powercfg /requests` prints under fidget.exe.
-pub const REASON: &str = "Fidget: keep my computer awake";
+pub const REASON: &str = "Fidget：保持我的电脑唤醒";
 
 /// `POWER_REQUEST_CONTEXT_VERSION`, which windows-sys keeps behind a feature
 /// this crate does not otherwise need.
@@ -91,7 +91,7 @@ impl OsCaffeinate for PowerRequests {
         }
         let types = request_types(flags);
         if types.is_empty() {
-            return Err("no flag maps to a Windows power request".to_string());
+            return Err("没有标志映射到 Windows 电源请求".to_string());
         }
         let mut reason: Vec<u16> = REASON.encode_utf16().chain([0]).collect();
         let context = REASON_CONTEXT {

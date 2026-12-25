@@ -390,7 +390,7 @@ test("an empty fence with no title says so instead of a blank card", () => {
     locations: [],
   });
 
-  assert.equal(body.textContent, "The Harness asked for permission without saying what for.");
+  assert.equal(body.textContent, "Harness 请求了权限，但没说明用途。");
   assert.equal(body.querySelector("code"), null);
   assert.equal(body.textContent.includes("Teams"), false);
   assert.equal(body.textContent.includes("execute"), false);

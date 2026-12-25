@@ -522,7 +522,7 @@ fn a_loaded_sessions_replay_is_restored_once_and_wakes_nobody() {
     .unwrap();
     assert_eq!(
         session.complete(&asking("hi"), &|_| {}),
-        Err("harness exited".to_string())
+        Err("Harness 已退出".to_string())
     );
     assert_eq!(
         session.complete(&asking("again"), &|_| {}),

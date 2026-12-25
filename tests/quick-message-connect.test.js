@@ -106,8 +106,8 @@ function press() {
 
 test("a click on Open chat opens Chat, closes the pill, and is no Poke", { skip: chromeSkip, timeout: 60000 }, async () => {
   const report = await press();
-  assert.equal(report.hint, "No AI connected yet.");
-  assert.equal(report.control, "Open chat");
+  assert.equal(report.hint, "还没有连接 AI。");
+  assert.equal(report.control, "打开聊天");
   assert.equal(report.oneLine, true, "the hint and Open chat share one line");
   assert.equal(report.linkShown, true);
   assert.equal(report.sendShown, false, "Send is hidden while the link is up");

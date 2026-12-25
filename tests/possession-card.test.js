@@ -51,14 +51,14 @@ test("keyups pass whether or not the overlay is possessed, keydowns only when it
 test("the card lists the bound keys under the explanation", () => {
   const card = possessionCard({ possessed: true, paused: false });
   assert.equal(card.paused, false);
-  assert.equal(card.heading, "Manually drive the fidget on your screen");
+  assert.equal(card.heading, "手动操控屏幕上的小家伙");
   assert.deepEqual(card.keys, [
-    ["← →", "Walk"],
-    ["↑ ↓", "Climb"],
-    ["↓", "Drop"],
-    ["Space", "Jump"],
+    ["← →", "行走"],
+    ["↑ ↓", "攀爬"],
+    ["↓", "落下"],
+    ["Space", "跳跃"],
   ]);
-  assert.equal(card.release, "Release Possession (Esc)");
+  assert.equal(card.release, "结束接管 (Esc)");
 });
 
 test("the card numbers the shell's list and writes each name as a label", () => {
@@ -68,10 +68,10 @@ test("the card numbers the shell's list and writes each name as a label", () => 
     digits: ["wave", "nod-off"],
   });
   assert.deepEqual(card.keys, [
-    ["← →", "Walk"],
-    ["↑ ↓", "Climb"],
-    ["↓", "Drop"],
-    ["Space", "Jump"],
+    ["← →", "行走"],
+    ["↑ ↓", "攀爬"],
+    ["↓", "落下"],
+    ["Space", "跳跃"],
     ["1", "Wave"],
     ["2", "Nod-off"],
   ]);
@@ -99,7 +99,7 @@ test("the card does not reorder or drop a name the shell sent", () => {
 test("a paused card dims and asks for a click", () => {
   const card = possessionCard({ possessed: true, paused: true });
   assert.equal(card.paused, true);
-  assert.equal(card.heading, "Paused");
+  assert.equal(card.heading, "已暂停");
   assert.equal(card.dimmed, true);
   assert.equal(card.release, null, "the whole paused card is the resume click");
 });
@@ -299,8 +299,8 @@ function paintedCard(paused) {
 test("the focus button is pressed while the overlay holds the keys and raised once it pauses", () => {
   withDocument(() => {
     for (const [paused, pressed, label] of [
-      [false, "true", "Focused"],
-      [true, "false", "Focus"],
+      [false, "true", "已聚焦"],
+      [true, "false", "聚焦"],
     ]) {
       const button = paintedCard(paused).querySelector(".possession-focus");
       assert.ok(button, `a ${paused ? "paused" : "live"} card has a focus button`);

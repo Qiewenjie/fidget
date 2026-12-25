@@ -136,10 +136,10 @@ function paint(open, width = 420) {
 for (const width of [420, 360, 320]) {
   test(`a launcher that failed to start boxes what it ran and printed at ${width}`, { skip: chromeSkip, timeout: 60000 }, async () => {
     const report = await paint(opening({ failed: FAILED }), width);
-    assert.equal(report.kicker, "Harness error");
-    assert.equal(report.title, "Codex couldn't start");
+    assert.equal(report.kicker, "Harness 出错");
+    assert.equal(report.title, "Codex 启动失败");
     assert.deepEqual(report.boxes, {
-      output: { label: "Error output", text: FAILED.output },
+      output: { label: "错误输出", text: FAILED.output },
       command: { label: "Command", text: FAILED.command },
       check: null,
     });
@@ -154,7 +154,7 @@ test("a Harness named by its launcher path keeps the path out of the title (#118
   const named = opening({ name: LAUNCHER, failed: FAILED });
   named.harness_name = LAUNCHER;
   const report = await paint(named, 320);
-  assert.equal(report.title, "Harness couldn't start");
+  assert.equal(report.title, "Harness 启动失败");
   assert.ok(report.outputTop < report.fold, `Error output starts at ${report.outputTop}, under the composer at ${report.fold}`);
   assert.equal(report.boxes.command.text, FAILED.command);
   assert.equal(report.sideways, 0, "the title pushed the landing sideways");
@@ -179,10 +179,10 @@ test("a launcher that failed preflight boxes the probe it ran and what it printe
     node_check: "node --version",
   };
   const report = await paint(opening({ unhealthy }), 320);
-  assert.equal(report.kicker, "Harness error");
-  assert.equal(report.title, "Codex couldn't start");
+  assert.equal(report.kicker, "Harness 出错");
+  assert.equal(report.title, "Codex 启动失败");
   assert.deepEqual(report.boxes, {
-    output: { label: "Error output", text: "npm ERR! code ENOENT" },
+    output: { label: "错误输出", text: "npm ERR! code ENOENT" },
     command: { label: "Command", text: "npx --version" },
     check: { label: "Check that Node.js starts", text: "node --version" },
   });

@@ -33,19 +33,17 @@ pub async fn character_import_list(
 }
 
 fn imported_characters(app: &tauri::AppHandle) -> Result<Vec<ImportedCharacter>, String> {
-    let state = app
-        .try_state::<SettingsState>()
-        .ok_or("Fidget is still starting")?;
+    let state = app.try_state::<SettingsState>().ok_or("Fidget 仍在启动")?;
     let selected = state
         .settings
         .lock()
-        .map_err(|_| "Settings unavailable")?
+        .map_err(|_| "设置不可用")?
         .character
         .clone();
     let in_use: Vec<String> = state
         .instances
         .lock()
-        .map_err(|_| "Instances unavailable")?
+        .map_err(|_| "实例不可用")?
         .iter()
         .map(|instance| instance.character.clone())
         .collect();
@@ -71,14 +69,12 @@ pub async fn character_import_zip(app: tauri::AppHandle) -> Result<Option<String
     let (sender, receiver) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
-        .add_filter("Fidget character ZIP", &["zip"])
+        .add_filter("Fidget 角色 ZIP", &["zip"])
         .pick_file(move |path| {
             let _ = sender.send(path);
         });
 
-    let chosen = receiver
-        .await
-        .map_err(|_| "The file picker did not return")?;
+    let chosen = receiver.await.map_err(|_| "文件选择器没有返回")?;
     let Some(chosen) = chosen else {
         return Ok(None);
     };
@@ -97,9 +93,7 @@ pub async fn character_import_folder(app: tauri::AppHandle) -> Result<Option<Str
         let _ = sender.send(path);
     });
 
-    let chosen = receiver
-        .await
-        .map_err(|_| "The folder picker did not return")?;
+    let chosen = receiver.await.map_err(|_| "文件夹选择器没有返回")?;
     let Some(chosen) = chosen else {
         return Ok(None);
     };
@@ -131,25 +125,18 @@ pub async fn character_import_remove(app: tauri::AppHandle, id: String) -> Resul
 
 /// Deletes only Fidget's managed copy in the imports folder, never the user's source ZIP or folder.
 fn forget_import(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
-    let state = app
-        .try_state::<SettingsState>()
-        .ok_or("Fidget is still starting")?;
+    let state = app.try_state::<SettingsState>().ok_or("Fidget 仍在启动")?;
     package::forget_import(&package::imported_characters_dir(), id, |name| {
-        let selected = state
-            .settings
-            .lock()
-            .map_err(|_| "Settings unavailable")?
-            .character
-            == name;
+        let selected = state.settings.lock().map_err(|_| "设置不可用")?.character == name;
         let running = state
             .instances
             .lock()
-            .map_err(|_| "Instances unavailable")?
+            .map_err(|_| "实例不可用")?
             .iter()
             .any(|instance| instance.character == name);
         if selected || running {
             return Err(format!(
-                "{name} is selected or running. Switch to another Character and restart Fidget first."
+                "{name} 已被选中或正在运行。请先切换到另一个角色并重启 Fidget。"
             ));
         }
         Ok(())

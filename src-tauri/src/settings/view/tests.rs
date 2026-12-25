@@ -40,7 +40,7 @@ fn the_settings_view_never_holds_the_raw_key() {
         assert_eq!(view.director_model, "grok-4.6");
         assert!(view.api_key_set);
         assert_eq!(view.api_key_fingerprint, "len=12 last=key1");
-        assert_eq!(view.api_key_placeholder(), "Set: len=12 last=key1");
+        assert_eq!(view.api_key_placeholder(), "已设置：len=12 last=key1");
         let dump = format!("{view:?}");
         assert!(!dump.contains("sk-"), "{dump}");
     });
@@ -57,7 +57,7 @@ fn the_key_placeholder_is_not_set_when_unset() {
             (false, String::new(), String::new()),
             None,
         );
-        assert_eq!(view.api_key_placeholder(), "Not set");
+        assert_eq!(view.api_key_placeholder(), "未设置");
         assert!(!view.clear_key_enabled());
     });
 }
@@ -74,14 +74,14 @@ fn the_key_placeholder_is_unavailable_when_the_store_cannot_be_read() {
             None,
         );
         assert!(!view.api_key_set);
-        assert_eq!(view.api_key_placeholder(), "Unavailable: keychain locked");
+        assert_eq!(view.api_key_placeholder(), "不可用：keychain locked");
         assert!(
             view.clear_key_enabled(),
             "Clear stays offered so a key we could not read can still be wiped"
         );
         assert_ne!(
             view.api_key_placeholder(),
-            "Not set",
+            "未设置",
             "a locked store must not look like no key"
         );
     });
@@ -182,11 +182,7 @@ fn the_settings_view_is_what_the_window_shows() {
     {
         assert_eq!(
             view.consent.iter().map(|row| row.title).collect::<Vec<_>>(),
-            [
-                "Accessibility",
-                "Window and application names",
-                "Input Monitoring"
-            ]
+            ["Accessibility", "窗口与应用名称", "Input Monitoring"]
         );
         assert!(
             view.consent[0].wanted,
@@ -208,7 +204,7 @@ fn the_settings_view_is_what_the_window_shows() {
     #[cfg(target_os = "linux")]
     {
         assert_eq!(view.consent.len(), 1);
-        assert_eq!(view.consent[0].title, "Window and application names");
+        assert_eq!(view.consent[0].title, "窗口与应用名称");
         assert!(!view.consent[0].wanted);
     }
     #[cfg(target_os = "macos")]
@@ -235,14 +231,14 @@ fn the_view_shows_the_endpoint_the_env_imposes() {
             let view = endpoint_view(&settings);
             assert_eq!(view.director_base_url, "https://api.x.ai");
             assert_eq!(view.director_model, "grok-4.6");
-            assert_eq!(view.api_key_placeholder(), "Overridden by env");
+            assert_eq!(view.api_key_placeholder(), "已被环境变量覆盖");
         },
     );
     model::tests::with_env(None, None, None, || {
         let view = endpoint_view(&settings);
         assert_eq!(view.director_base_url, settings.director_base_url);
         assert_eq!(view.director_model, settings.director_model);
-        assert_eq!(view.api_key_placeholder(), "Not set");
+        assert_eq!(view.api_key_placeholder(), "未设置");
     });
 }
 
@@ -257,7 +253,7 @@ fn every_development_row_has_a_value_in_the_view() {
         let development = description
             .tabs
             .iter()
-            .find(|tab| tab.title == "Development")
+            .find(|tab| tab.title == "开发")
             .expect("the Development tab exists");
 
         for row in development
@@ -477,7 +473,7 @@ fn a_notice_reaches_the_rows_of_its_field() {
 /// here runs it.
 #[test]
 fn the_source_row_reads_the_three_attachment_states() {
-    assert!(harness_state(None).contains("Not attached"));
+    assert!(harness_state(None).contains("未连接"));
 
     let attached = crate::harness::HarnessInspect {
         name: "hermes".to_string(),
@@ -487,7 +483,7 @@ fn the_source_row_reads_the_three_attachment_states() {
         ..Default::default()
     };
     let line = harness_state(Some(&attached));
-    assert!(line.contains("hermes attached"), "got {line:?}");
+    assert!(line.contains("hermes 已连接"), "got {line:?}");
     assert!(line.contains("sess-7"), "got {line:?}");
 
     let unauthenticated = crate::harness::HarnessInspect {
@@ -498,7 +494,7 @@ fn the_source_row_reads_the_three_attachment_states() {
         ..Default::default()
     };
     let line = harness_state(Some(&unauthenticated));
-    assert!(line.contains("not authenticated"), "got {line:?}");
+    assert!(line.contains("未认证"), "got {line:?}");
     assert!(line.contains("`claude /login`"), "got {line:?}");
     assert!(
         !line.to_lowercase().contains("api key") && !line.to_lowercase().contains("password"),
@@ -519,11 +515,11 @@ fn a_harness_that_never_started_leaves_the_http_rows_live() {
     };
     let line = harness_state(Some(&configured));
     assert!(
-        line.contains("not running"),
+        line.contains("未运行"),
         "a handle that never answered must not read as attached, got {line:?}"
     );
     assert!(
-        line.contains("static weights"),
+        line.contains("静态权重"),
         "the line has to name what is answering instead, got {line:?}"
     );
 }
@@ -542,11 +538,11 @@ fn a_harness_mid_handshake_says_it_is_starting() {
     };
     let line = harness_state(Some(&starting));
     assert!(
-        line.contains("is starting"),
+        line.contains("正在启动"),
         "the wait has to read as a wait, got {line:?}"
     );
     assert!(
-        !line.contains("not running"),
+        !line.contains("未运行"),
         "attach is under way, so nothing here says it is not, got {line:?}"
     );
 }
@@ -565,8 +561,8 @@ fn a_missing_launcher_outranks_a_handshake_in_flight() {
         ..Default::default()
     };
     let line = harness_state(Some(&missing));
-    assert!(line.contains("not installed"), "got {line:?}");
-    assert!(!line.contains("is starting"), "got {line:?}");
+    assert!(line.contains("未安装"), "got {line:?}");
+    assert!(!line.contains("正在启动"), "got {line:?}");
 }
 
 /// A missing CLI is not a child that stopped answering. The line says so in
@@ -582,11 +578,11 @@ fn a_harness_this_machine_has_not_got_names_the_command_not_an_errno() {
         ..Default::default()
     };
     let line = harness_state(Some(&missing));
-    assert!(line.contains("not installed"), "got {line:?}");
+    assert!(line.contains("未安装"), "got {line:?}");
     assert!(line.contains("`npx`"), "got {line:?}");
-    assert!(line.contains("does not bundle `npx`"), "got {line:?}");
+    assert!(line.contains("不捆绑 `npx`"), "got {line:?}");
     assert!(
-        line.contains("install it from https://nodejs.org/,"),
+        line.contains("请安装它（来自 https://nodejs.org/），"),
         "Settings names the page Chat names, got {line:?}"
     );
     assert!(
@@ -598,15 +594,15 @@ fn a_harness_this_machine_has_not_got_names_the_command_not_an_errno() {
         "an errno is not a sentence, got {line:?}"
     );
     assert!(
-        line.contains("switch AI source to Model API"),
+        line.contains("把 AI 来源切换到 Model API"),
         "the line has to name the AI source pick that hands control back, got {line:?}"
     );
     assert!(
-        line.contains("an HTTP endpoint"),
+        line.contains("HTTP 端点"),
         "the line has to name Model API as the HTTP path, got {line:?}"
     );
     assert!(
-        !line.contains("HTTP endpoint below"),
+        !line.contains("下面的 HTTP 端点"),
         "Settings already places the HTTP rows; no 'below' deixis, got {line:?}"
     );
 }
@@ -626,8 +622,7 @@ fn a_launcher_that_died_at_startup_says_why() {
     };
     assert_eq!(
         harness_state(Some(&died)),
-        "codex failed to start: `npx` exited before initialize, signal: 6 (SIGABRT). The fidget \
-         runs on static weights until it answers."
+        "codex 启动失败：`npx` exited before initialize, signal: 6 (SIGABRT). 在它应答之前，小家伙靠静态权重运行。"
     );
 }
 
@@ -645,9 +640,7 @@ fn an_unhealthy_launcher_says_why_without_endpoint_jargon() {
     };
     assert_eq!(
         harness_state(Some(&sick)),
-        "codex is unhealthy: `npx --version` timed out after 3.0s. `npx` runs on Node.js: run \
-         `node --version` in a terminal to check that it starts. The fidget runs on static \
-         weights until it is fixed."
+        "codex 不健康：`npx --version` timed out after 3.0s. `npx` 运行在 Node.js 上：在终端运行 `node --version` 检查它能否启动。 在修复之前，小家伙靠静态权重运行。"
     );
 }
 
@@ -668,11 +661,11 @@ fn a_dead_harness_names_model_api_as_the_way_back() {
         "nothing waits for one any more, got {line:?}"
     );
     assert!(
-        line.contains("you may switch AI source at any time"),
+        line.contains("你可以随时切换 AI 来源"),
         "the line has to invite switching AI source without Model API jargon, got {line:?}"
     );
     assert!(
-        line.contains("Apply takes effect at once"),
+        line.contains("点「应用」立即生效"),
         "the line has to say Apply is what commits the pick, got {line:?}"
     );
     assert!(
@@ -763,7 +756,7 @@ fn picking_the_custom_entry_already_shown_keeps_the_command_line() {
         assert_eq!(view.popup_value(form::CHARACTER_ID), Some(String::new()));
         assert_eq!(
             view.popup_value("chat_appearance").as_deref(),
-            Some("System")
+            Some("跟随系统")
         );
         assert_eq!(view.popup_value("nothing_like_it"), None);
     });
@@ -821,7 +814,7 @@ fn every_byo_snippet_carries_the_url_and_the_raw_token() {
                     "hermes snippet should not embed the token, got {snippet:?}"
                 );
             }
-            "goose" | "antigravity" => {
+            "goose" | "antigravity" | "muse" => {
                 // No vendor registration command is verified. The catch-all
                 // still hands the URL and the raw token, and the steps name
                 // the Bearer header.
@@ -882,9 +875,7 @@ fn the_file_fragment_harnesses_say_they_are_fragments() {
         "{harness} must name the file it merges into, got {steps:?}"
     );
     assert!(
-        steps.contains("fragment")
-            || steps.to_lowercase().contains("merge")
-            || steps.to_lowercase().contains("add or update"),
+        steps.contains("片段") || steps.contains("合并") || steps.contains("添加或更新"),
         "{harness} must say it is a fragment, got {steps:?}"
     );
     let lower_steps = steps.to_lowercase();
@@ -971,11 +962,11 @@ fn hermes_snippet_is_cli_with_auth_header() {
         "hermes must not start with YAML fragment, got {snippet:?}"
     );
     assert!(
-        steps.contains("paste the raw token"),
+        steps.contains("粘贴原始令牌"),
         "hermes instructions must mention pasting the raw token, got {steps:?}"
     );
     assert!(
-        steps.contains("no `Bearer` prefix"),
+        steps.contains("不要 `Bearer` 前缀"),
         "hermes instructions must mention no Bearer prefix, got {steps:?}"
     );
 }
@@ -1025,7 +1016,7 @@ fn opencode_byo_after_steps_say_restart_not_reload() {
         "opencode steps must not mention /reload, got {steps:?}"
     );
     assert!(
-        steps.to_lowercase().contains("restart"),
+        steps.contains("重启"),
         "opencode steps must tell user to restart OpenCode, got {steps:?}"
     );
 }
@@ -1193,12 +1184,9 @@ fn a_missing_first_party_cli_names_that_binary_not_npx() {
         ..Default::default()
     };
     let line = harness_state(Some(&missing));
-    assert!(line.contains("not installed"), "got {line:?}");
+    assert!(line.contains("未安装"), "got {line:?}");
     assert!(line.contains("`cursor-agent`"), "got {line:?}");
-    assert!(
-        line.contains("does not bundle `cursor-agent`"),
-        "got {line:?}"
-    );
+    assert!(line.contains("不捆绑 `cursor-agent`"), "got {line:?}");
     assert!(
         !line.contains("`npx`"),
         "should not mention npx, got {line:?}"

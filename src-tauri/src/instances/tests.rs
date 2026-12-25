@@ -103,7 +103,7 @@ fn a_character_that_is_not_installed_falls_back_to_buddy_bot() {
         chosen.fell_back_from.as_deref(),
         Some(
             format!(
-                "no Character Package named uninstalled-test-character loaded. Fidget looked in: {}",
+                "没有名为 uninstalled-test-character 的角色包被加载。Fidget 查找了：{}",
                 shipped.display()
             )
             .as_str()
@@ -127,7 +127,7 @@ fn a_character_whose_package_does_not_load_falls_back_to_buddy_bot() {
     assert_eq!(
         chosen.fell_back_from,
         Some(format!(
-            "no Character Package named broken-test-character loaded. Fidget looked in: {}, {}",
+            "没有名为 broken-test-character 的角色包被加载。Fidget 查找了：{}, {}",
             user.path().display(),
             shipped_characters().display()
         ))
@@ -207,7 +207,7 @@ fn without_buddy_bot_a_missing_character_is_still_an_error() {
     assert_eq!(
         error,
         format!(
-            "no Character Package named rubber-duck loaded. Fidget looked in: {}",
+            "没有名为 rubber-duck 的角色包被加载。Fidget 查找了：{}",
             empty.path().display()
         )
     );

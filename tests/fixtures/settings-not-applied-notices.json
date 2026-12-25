@@ -1,4 +1,4 @@
 {
-  "model_refused": "Model did not apply. You asked for \"gpt-5\". The Harness refused it: unknown model. Fidget put back \"gpt-4o-mini\".",
-  "effort_unadvertised": "Reasoning effort did not apply. You asked for \"high\". This Harness doesn't offer a reasoning effort setting, so Fidget can't change it. Fidget put back the Harness default."
+  "model_refused": "模型未生效。你要求的是 \"gpt-5\"。Harness 拒绝了它：unknown model。 Fidget 已恢复为 \"gpt-4o-mini\"。",
+  "effort_unadvertised": "推理强度未生效。你要求的是 \"high\"。此 Harness 不提供推理强度设置，所以 Fidget 无法更改它。 Fidget 已恢复为 Harness 默认值。"
 }

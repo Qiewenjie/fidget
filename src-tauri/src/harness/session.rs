@@ -235,7 +235,7 @@ pub struct Session {
     auth_retry: Duration,
     backoff_first: Duration,
     /// One prompt in flight. A newer wake cancels the turn holding this and
-    /// takes it; only the wake that may not do that is told "harness busy",
+    /// takes it; only the wake that may not do that is told "Harness 正忙",
     /// and nothing is ever queued.
     turn: Mutex<()>,
     /// Whether the turn holding `turn` answers something the user did. Beside
@@ -351,34 +351,31 @@ impl ConfigFailure {
     pub fn notice(&self) -> String {
         use crate::acp_wire::Field;
         let (label, noun) = match self.field {
-            Field::Model => ("Model", "model"),
-            Field::Effort => ("Reasoning effort", "reasoning effort"),
+            Field::Model => ("模型", "模型"),
+            Field::Effort => ("推理强度", "推理强度"),
         };
         let reason = match &self.why {
             NotApplied::Refused(text) => {
-                format!(
-                    "The Harness refused it: {}.",
-                    text.trim().trim_end_matches('.')
-                )
+                format!("Harness 拒绝了它：{}。", text.trim().trim_end_matches('.'))
             }
             NotApplied::Unconfirmed => {
-                format!("The Harness answered, but its {noun} still reads the old value.")
+                format!("Harness 已应答，但其{noun}仍是旧值。")
             }
             NotApplied::Unadvertised => {
-                format!("This Harness doesn't offer a {noun} setting, so Fidget can't change it.")
+                format!("此 Harness 不提供{noun}设置，所以 Fidget 无法更改它。")
             }
         };
         let back = if self.restored.is_empty() {
-            "the Harness default".to_string()
+            "Harness 默认值".to_string()
         } else {
             format!("\"{}\"", self.restored)
         };
         let asked = if self.tried.is_empty() {
-            "the Harness default".to_string()
+            "Harness 默认值".to_string()
         } else {
             format!("\"{}\"", self.tried)
         };
-        format!("{label} did not apply. You asked for {asked}. {reason} Fidget put back {back}.")
+        format!("{label}未生效。你要求的是 {asked}。{reason} Fidget 已恢复为 {back}。")
     }
 }
 
@@ -697,7 +694,7 @@ impl Session {
     pub(crate) fn repick(self: &Arc<Self>, key: Option<SessionKey>) -> Result<(), String> {
         let inspect = self.inspect();
         if inspect.alive && inspect.login.is_some() {
-            let key = key.ok_or_else(|| "unknown instance".to_string())?;
+            let key = key.ok_or_else(|| "未知实例".to_string())?;
             let wire = self.current_wire().ok_or_else(|| LOST.to_string())?;
             return self.open_after_login(&wire, &key);
         }
@@ -768,7 +765,7 @@ impl Session {
             Ok(turn) => turn,
             Err(_) => match self.supersede(request) {
                 Some(turn) => turn,
-                None => return Err(self.refused(request, "harness busy")),
+                None => return Err(self.refused(request, "Harness 正忙")),
             },
         };
         self.serving_reactive
@@ -815,7 +812,7 @@ impl Session {
                     json!({"session_id": session_id}),
                 );
                 Err(format!(
-                    "harness turn exceeded {}s; cancelled",
+                    "Harness 回合超过 {} 秒；已取消",
                     self.timeout.as_secs()
                 ))
             }
@@ -830,9 +827,9 @@ impl Session {
                     "turn",
                     json!({"stop": reason, "withdrawn_for": withdrawn_for}),
                 );
-                Err(format!("harness stopped: {reason}"))
+                Err(format!("Harness 已停止：{reason}"))
             }
-            Err(TurnError::Busy) => Err("harness busy".to_string()),
+            Err(TurnError::Busy) => Err("Harness 正忙".to_string()),
             Err(TurnError::AuthRequired) => {
                 let refused = self
                     .state
@@ -961,7 +958,7 @@ impl Session {
                 )
             });
             if !known {
-                return Err("that sign-in stays in your terminal".to_string());
+                return Err("该登录留在你的终端中进行".to_string());
             }
         }
         if self
@@ -969,7 +966,7 @@ impl Session {
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .is_err()
         {
-            return Err("sign-in already in progress".to_string());
+            return Err("登录已在进行中".to_string());
         }
         let _flight = SignInFlight(&self.signing_in);
         // The device flow can sit for minutes. The gate stays free so another
@@ -1207,14 +1204,14 @@ impl Session {
 
     pub(super) fn attach(&self, key: Option<&SessionKey>) -> Result<(Arc<Wire>, String), String> {
         if !self.wanted.load(Ordering::SeqCst) {
-            return Err("harness detached".to_string());
+            return Err("Harness 已断开".to_string());
         }
         let _gate = self
             .attach_gate
             .lock()
             .map_err(|_| "harness state poisoned")?;
         if !self.wanted.load(Ordering::SeqCst) {
-            return Err("harness detached".to_string());
+            return Err("Harness 已断开".to_string());
         }
         let wire = match self.current_wire() {
             Some(wire) => wire,
@@ -1312,7 +1309,7 @@ impl Session {
             let state = self.state.lock().map_err(|_| LOST.to_string())?;
             match state.sessions.get(key) {
                 Some(opened) if opened.id == id => opened.opened_on.clone(),
-                _ => return Err("session replaced".to_string()),
+                _ => return Err("会话已替换".to_string()),
             }
         };
         let effort = inputs.effort.as_deref();
@@ -1351,7 +1348,7 @@ impl Session {
             let mut state = self.state.lock().map_err(|_| LOST.to_string())?;
             match state.sessions.get_mut(key) {
                 Some(opened) if opened.id == id => opened.opened_on = next.clone(),
-                _ => return Err("session replaced".to_string()),
+                _ => return Err("会话已替换".to_string()),
             }
             for (field, outcome) in &applied.outcomes {
                 if *outcome == Outcome::Confirmed {
@@ -1520,14 +1517,14 @@ impl Session {
         let wire = Arc::new(wire);
         if !self.wanted.load(Ordering::SeqCst) {
             wire.shutdown();
-            return Err(SpawnError::Failed("harness detached".to_string()));
+            return Err(SpawnError::Failed("Harness 已断开".to_string()));
         }
         if let Ok(mut slot) = self.wire.lock() {
             *slot = Some(Arc::clone(&wire));
         }
         if !self.wanted.load(Ordering::SeqCst) {
             self.shutdown();
-            return Err(SpawnError::Failed("harness detached".to_string()));
+            return Err(SpawnError::Failed("Harness 已断开".to_string()));
         }
         Ok(wire)
     }
@@ -1614,7 +1611,7 @@ impl Session {
             // its answer. The wire is going, so the id is not stored.
             Ok(_) if !self.wanted.load(Ordering::SeqCst) => {
                 wire.shutdown();
-                return Err("harness detached".to_string());
+                return Err("Harness 已断开".to_string());
             }
             Ok(opened) => opened,
             Err(error) => {
@@ -1638,9 +1635,7 @@ impl Session {
         if self.launch.name == "codex" {
             if let Some(model) = opened.foreign_model.as_deref() {
                 let notice = format!(
-                    "Codex is on `{model}`, which is not in its available models. \
-                     Fidget left Model blank, so this comes from `model` in ~/.codex/config.toml \
-                     (or a selected profile). Set Model in Fidget, or clear that pin."
+                    "Codex 使用的是 `{model}`，它不在其可用模型中。Fidget 把「模型」留空，所以这来自 ~/.codex/config.toml 中的 `model`（或所选配置文件）。请在 Fidget 中设置模型，或清除该固定设置。"
                 );
                 eprintln!("harness: {notice}");
                 (self.forward)(Forwarded::Notice {
@@ -1690,7 +1685,7 @@ impl Session {
             if let Err(why) = wire.close(&id) {
                 eprintln!("harness: session/close {id}: {why}");
             }
-            return Err("session replaced".to_string());
+            return Err("会话已替换".to_string());
         }
         self.settle_notices(&opened.applied, failures);
         if first_open && !opened.history.is_empty() {

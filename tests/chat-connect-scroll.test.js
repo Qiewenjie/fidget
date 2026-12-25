@@ -171,7 +171,7 @@ test("a branded connect keeps the landing status at the top", { skip: chromeSkip
     await evalJs(`window.__handlers["chat-opening"]({ payload: ${JSON.stringify(initializing)} })`);
     await evalJs(`window.__handlers["chat-session"]({ payload: "settings changed what answers" })`);
     const aftermath = await evalJs("window.__snap()");
-    assert.equal(aftermath.title, "Initializing Grok…");
+    assert.equal(aftermath.title, "正在初始化 Grok…");
     assert.equal(aftermath.scrollTop, 0);
     assert.equal(aftermath.titleInView, true);
     assert.equal(aftermath.active, "BODY");
@@ -204,7 +204,7 @@ test("a branded connect the Shell refuses shows its error", { skip: chromeSkip, 
       });
       await evalJs("new Promise((resolve) => setTimeout(resolve, 0))");
       const failed = await evalJs("window.__snap()");
-      assert.match(failed.note, /Could not connect to Grok: unknown Harness preset: grok/);
+      assert.match(failed.note, /无法连接到 Grok：unknown Harness preset: grok/);
       assert.equal(failed.noteInView, true);
     },
     { rejectHarness: true },

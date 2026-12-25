@@ -503,23 +503,23 @@ fn a_notice_says_what_did_not_apply_and_what_fidget_put_back() {
         |field, why, tried: &str, restored: &str| failure(field, why, tried, restored).notice();
     assert_eq!(
         said(Effort, NotApplied::Refused("not a level this agent takes".into()), "turbo", "low"),
-        "Reasoning effort did not apply. You asked for \"turbo\". The Harness refused it: not a level this agent takes. Fidget put back \"low\"."
+        "推理强度未生效。你要求的是 \"turbo\"。Harness 拒绝了它：not a level this agent takes。 Fidget 已恢复为 \"low\"。"
     );
     assert_eq!(
         said(Model, NotApplied::Refused("unknown model".into()), "gpt-5", ""),
-        "Model did not apply. You asked for \"gpt-5\". The Harness refused it: unknown model. Fidget put back the Harness default."
+        "模型未生效。你要求的是 \"gpt-5\"。Harness 拒绝了它：unknown model。 Fidget 已恢复为 Harness 默认值。"
     );
     assert_eq!(
         said(Model, NotApplied::Unconfirmed, "gpt-5", "some-model"),
-        "Model did not apply. You asked for \"gpt-5\". The Harness answered, but its model still reads the old value. Fidget put back \"some-model\"."
+        "模型未生效。你要求的是 \"gpt-5\"。Harness 已应答，但其模型仍是旧值。 Fidget 已恢复为 \"some-model\"。"
     );
     assert_eq!(
         said(Effort, NotApplied::Unadvertised, "high", ""),
-        "Reasoning effort did not apply. You asked for \"high\". This Harness doesn't offer a reasoning effort setting, so Fidget can't change it. Fidget put back the Harness default."
+        "推理强度未生效。你要求的是 \"high\"。此 Harness 不提供推理强度设置，所以 Fidget 无法更改它。 Fidget 已恢复为 Harness 默认值。"
     );
     assert_eq!(
         said(Model, NotApplied::Unadvertised, "gpt-5", "x"),
-        "Model did not apply. You asked for \"gpt-5\". This Harness doesn't offer a model setting, so Fidget can't change it. Fidget put back \"x\"."
+        "模型未生效。你要求的是 \"gpt-5\"。此 Harness 不提供模型设置，所以 Fidget 无法更改它。 Fidget 已恢复为 \"x\"。"
     );
     // The page test draws these two sentences.
     let pinned: std::collections::BTreeMap<String, String> = serde_json::from_str(include_str!(
@@ -541,7 +541,7 @@ fn a_notice_says_what_did_not_apply_and_what_fidget_put_back() {
     );
     assert_eq!(
         said(Model, NotApplied::Unconfirmed, "", "x"),
-        "Model did not apply. You asked for the Harness default. The Harness answered, but its model still reads the old value. Fidget put back \"x\"."
+        "模型未生效。你要求的是 Harness 默认值。Harness 已应答，但其模型仍是旧值。 Fidget 已恢复为 \"x\"。"
     );
 }
 

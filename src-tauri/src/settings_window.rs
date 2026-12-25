@@ -47,9 +47,7 @@ pub(super) struct SettingsSnapshot {
 
 #[tauri::command]
 pub fn settings_snapshot(app: tauri::AppHandle) -> Result<SettingsSnapshot, String> {
-    let state = app
-        .try_state::<SettingsState>()
-        .ok_or("settings: asked for before the shell was ready")?;
+    let state = app.try_state::<SettingsState>().ok_or("设置尚未就绪")?;
     let session = settings_session(&app, &state);
     let view = session.view();
     // The one caller that fills the API key row's placeholder and the Character
@@ -155,9 +153,7 @@ fn settings_event_blocking(
 ) -> Result<SettingsEventResponse, String> {
     use settings::controller;
 
-    let state = app
-        .try_state::<SettingsState>()
-        .ok_or("settings: asked for before the shell was ready")?;
+    let state = app.try_state::<SettingsState>().ok_or("设置尚未就绪")?;
     let session = settings_session(&app, &state);
     let view = session.view();
     let description = settings::form::describe();
@@ -529,8 +525,8 @@ pub async fn names_hint_act(
     app: tauri::AppHandle,
     state: tauri::State<'_, SettingsState>,
 ) -> Result<names_hint::HintPush, String> {
-    let press = names_hint::Press::parse(&action)
-        .ok_or_else(|| format!("unknown notice action: {action}"))?;
+    let press =
+        names_hint::Press::parse(&action).ok_or_else(|| format!("未知的通知操作：{action}"))?;
     let acted = names_hint::live()
         .acted(press, &state.settings, &state.path)
         .map_err(|why| why.to_string())?;
@@ -690,7 +686,7 @@ fn build_settings(
     let _spawned_ctrl_c = platform::SpawnedCtrlC::hold();
     let handle = app.clone();
     WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-        .title("Settings")
+        .title("设置")
         .inner_size(600.0, 520.0)
         .min_inner_size(480.0, 400.0)
         // Settings wears the Chat UI, whose rules assume Chat's see-through window.

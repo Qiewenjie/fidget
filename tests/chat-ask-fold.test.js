@@ -172,7 +172,7 @@ for (const theme of ["minimal", "terminal", "glass"]) {
   test(`${theme}: an ask folds shut once answered, and its choices go dead`, { skip: chromeSkip, timeout: 60000 }, async () => {
     const report = await surface(theme);
 
-    assert.equal(report.pending.handle, "BMO · asks");
+    assert.equal(report.pending.handle, "BMO · 提问");
     assert.equal(report.pending.expanded, "true");
     assert.equal(report.pending.shown, true);
     assert.equal(report.pending.toggleLooksLikeAChoice, false, "the fold handle is painted as an answer button");
@@ -201,7 +201,7 @@ for (const theme of ["minimal", "terminal", "glass"]) {
     assert.equal(report.form.shown, false);
     assert.deepEqual(
       report.form.choices.map(({ name, chosen, disabled }) => [name, chosen, disabled]),
-      [["main", false, true], ["dev", true, true], ["Decline", false, true]],
+      [["main", false, true], ["dev", true, true], ["拒绝", false, true]],
     );
 
     assert.equal(report.cancelled.handle, "Delete build/ · Closed");

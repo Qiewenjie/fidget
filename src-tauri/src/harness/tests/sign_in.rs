@@ -54,7 +54,7 @@ fn repicking_an_unauthenticated_harness_rechecks_the_sign_in() {
     fx.attach_settled();
     assert_eq!(
         session.repick(None),
-        Err("unknown instance".to_string()),
+        Err("未知实例".to_string()),
         "a pick with no session slot to open said nothing"
     );
     assert_eq!(session.repick(Some(key.clone())), Ok(()));

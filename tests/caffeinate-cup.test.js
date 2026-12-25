@@ -19,10 +19,10 @@ test("the cup is one SVG drawing whose body is what fills", () => {
 
 test("off with flags stays a button, and an empty set is disabled with its reason", () => {
   const off = cupModel({ on: false, reason: null });
-  assert.deepEqual(off, { disabled: false, on: false, title: "keep my computer awake", label: null });
+  assert.deepEqual(off, { disabled: false, on: false, title: "让电脑保持唤醒", label: null });
 
   const on = cupModel({ on: true, reason: null });
-  assert.deepEqual(on, { disabled: false, on: true, title: "keep my computer awake", label: "caffeinated" });
+  assert.deepEqual(on, { disabled: false, on: true, title: "让电脑保持唤醒", label: "保持唤醒中" });
 
   const reason = "At least one caffeinate flag has to stay on.";
   assert.deepEqual(cupModel({ on: false, reason }), { disabled: true, on: false, title: reason, label: null });

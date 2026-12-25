@@ -186,7 +186,7 @@ fn probe_launcher_exits_nonzero() {
         ProbeOutcome::Unhealthy(failure) => {
             let command = format!("{program} --version");
             assert_eq!(failure.command.as_deref(), Some(command.as_str()));
-            assert!(failure.reason.starts_with("exited with"), "{failure:?}");
+            assert!(failure.reason.starts_with("退出"), "{failure:?}");
         }
         other => panic!("expected Unhealthy, got {other:?}"),
     }
@@ -236,7 +236,7 @@ fn probe_timeout() {
     };
     match probe_launcher_within(&launch, Duration::from_millis(100)) {
         ProbeOutcome::Unhealthy(failure) => {
-            assert_eq!(failure.reason, "timed out after 0.1s");
+            assert_eq!(failure.reason, "在 0.1 秒后超时");
         }
         other => panic!("expected Unhealthy from timeout, got {other:?}"),
     }
@@ -320,7 +320,7 @@ fn probe_no_output() {
     // is generous. A timeout here is not what this test asserts.
     match probe_launcher_within(&launch, Duration::from_secs(30)) {
         ProbeOutcome::Unhealthy(failure) => {
-            assert_eq!(failure.reason, "produced no output");
+            assert_eq!(failure.reason, "没有产生输出");
             assert_eq!(failure.output, "");
         }
         other => panic!("expected Unhealthy from no output, got {other:?}"),

@@ -2,26 +2,26 @@
 // What a `chat` payload does to a waiting caret. Split from chat.js, which
 // reads `window.__TAURI__` at import, so node can load this.
 
-export const MISSING_ANSWER = "No answer came back.";
+export const MISSING_ANSWER = "没有收到回答。";
 
 // Keyed by the words `director::happened_cell` writes. The cause leads the
 // sentence, because "your question was dropped" reads as a bug and naming
 // the poke reads as what the user just did.
 const PREEMPTED_BY = {
-  "spoken to": "You asked something else",
-  poked: "You poked me",
-  thrown: "You threw me",
-  summoned: "You summoned me",
-  grabbed: "You picked me up",
-  perched: "I perched",
-  possessed: "You possessed me",
-  released: "You let me go",
-  proactive: "My next thought started",
+  "spoken to": "你问了别的事",
+  poked: "你戳了我",
+  thrown: "你把我扔了出去",
+  summoned: "你召唤了我",
+  grabbed: "你把我拎了起来",
+  perched: "我落了下来",
+  possessed: "你接管了我",
+  released: "你放开了我",
+  proactive: "我的下一个想法开始了",
 };
 
 export function preemptedNote(cause) {
-  const clause = PREEMPTED_BY[cause] ?? "Something else started";
-  return `${clause} before that answer landed, so I dropped it.`;
+  const clause = PREEMPTED_BY[cause] ?? "别的事开始了";
+  return `${clause}，赶在那个回答送达之前，所以我把它丢掉了。`;
 }
 
 export function createChatTurns() {

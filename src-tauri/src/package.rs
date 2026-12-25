@@ -76,11 +76,11 @@ impl std::fmt::Display for ReadError {
         match self {
             Self::NotAPackage(path) => write!(
                 f,
-                "{} is not a Character Package: it contains no {CHARACTER_MANIFEST_FILE}",
+                "{} 不是角色包：它不包含 {CHARACTER_MANIFEST_FILE}",
                 path.display()
             ),
             Self::Unreadable { path, why } => {
-                write!(f, "{} could not be read: {why}", path.display())
+                write!(f, "无法读取 {}：{why}", path.display())
             }
         }
     }
@@ -311,17 +311,14 @@ fn read_directory(root: &Path) -> Result<PackageBytes, String> {
 
     while let Some((directory, depth)) = pending.pop() {
         if depth >= MAX_PACKAGE_DEPTH {
-            return Err(format!(
-                "the package nests deeper than {MAX_PACKAGE_DEPTH} directories"
-            ));
+            return Err(format!("该包嵌套超过 {MAX_PACKAGE_DEPTH} 层目录"));
         }
 
         let entries = fs::read_dir(&directory)
-            .map_err(|e| format!("{} could not be listed: {e}", directory.display()))?;
+            .map_err(|e| format!("无法列出 {}：{e}", directory.display()))?;
 
         for entry in entries {
-            let entry =
-                entry.map_err(|e| format!("{} could not be read: {e}", directory.display()))?;
+            let entry = entry.map_err(|e| format!("无法读取 {}：{e}", directory.display()))?;
             let path = entry.path();
 
             // `symlink_metadata` rather than `metadata`: a link is described as
@@ -329,7 +326,7 @@ fn read_directory(root: &Path) -> Result<PackageBytes, String> {
             // pointing at somewhere else on the disk.
             let metadata = path
                 .symlink_metadata()
-                .map_err(|e| format!("{} could not be read: {e}", path.display()))?;
+                .map_err(|e| format!("无法读取 {}：{e}", path.display()))?;
 
             if metadata.is_dir() {
                 pending.push((path, depth + 1));
@@ -344,8 +341,7 @@ fn read_directory(root: &Path) -> Result<PackageBytes, String> {
             let Some(name) = relative_name(root, &path) else {
                 continue;
             };
-            let bytes = fs::read(&path)
-                .map_err(|e| format!("{} could not be read: {e}", path.display()))?;
+            let bytes = fs::read(&path).map_err(|e| format!("无法读取 {}：{e}", path.display()))?;
             files.insert(name, bytes);
         }
     }
@@ -355,8 +351,7 @@ fn read_directory(root: &Path) -> Result<PackageBytes, String> {
 
 fn read_archive(path: &Path) -> Result<PackageBytes, String> {
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut archive =
-        zip::ZipArchive::new(file).map_err(|e| format!("not a readable archive: {e}"))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("不是可读的压缩包：{e}"))?;
 
     let mut files = PackageBytes::new();
     let mut budget = Budget::new();
@@ -364,7 +359,7 @@ fn read_archive(path: &Path) -> Result<PackageBytes, String> {
     for index in 0..archive.len() {
         let mut entry = archive
             .by_index(index)
-            .map_err(|e| format!("entry {index} could not be read: {e}"))?;
+            .map_err(|e| format!("无法读取条目 {index}：{e}"))?;
         if !entry.is_file() {
             continue;
         }
@@ -393,7 +388,7 @@ fn read_archive(path: &Path) -> Result<PackageBytes, String> {
         let mut bytes = Vec::new();
         entry
             .read_to_end(&mut bytes)
-            .map_err(|e| format!("{name} could not be read: {e}"))?;
+            .map_err(|e| format!("无法读取 {name}：{e}"))?;
         files.insert(name, bytes);
     }
 
@@ -426,13 +421,11 @@ impl Budget {
     /// Charge one file of `size` bytes, or refuse the package.
     fn charge(&mut self, size: u64) -> Result<(), String> {
         if self.files == 0 {
-            return Err(format!(
-                "the package holds more than {MAX_PACKAGE_FILES} files"
-            ));
+            return Err(format!("该包包含超过 {MAX_PACKAGE_FILES} 个文件"));
         }
         if size > self.bytes {
             return Err(format!(
-                "the package expands to more than {} MiB",
+                "该包展开后超过 {} MiB",
                 MAX_PACKAGE_BYTES / (1024 * 1024)
             ));
         }
@@ -506,9 +499,7 @@ fn package_id(name: &str) -> Result<String, String> {
                     | '\u{feff}'
             )
     }) {
-        return Err(
-            "Character name contains hidden or bidirectional control characters".to_string(),
-        );
+        return Err("角色名称包含隐藏或双向控制字符".to_string());
     }
     let mut id = String::new();
     for ch in name.chars() {
@@ -520,7 +511,7 @@ fn package_id(name: &str) -> Result<String, String> {
     }
     let id = id.trim_matches('-').to_string();
     if !safe_package_id(&id) {
-        return Err("Character name does not form a safe package filename".to_string());
+        return Err("角色名称无法构成安全的包文件名".to_string());
     }
     Ok(id)
 }
@@ -535,14 +526,14 @@ fn package_id(name: &str) -> Result<String, String> {
 pub fn import_name_conflict(name: &str, installed: &[PathBuf]) -> Result<Option<String>, String> {
     let id = package_id(name)?;
     if id == DEFAULT_CHARACTER {
-        return Ok(Some(format!("the built-in default ({DEFAULT_CHARACTER})")));
+        return Ok(Some(format!("内置默认角色（{DEFAULT_CHARACTER}）")));
     }
     for path in installed {
         let Some(stem) = path.file_stem().and_then(OsStr::to_str) else {
             continue;
         };
         if id.eq_ignore_ascii_case(stem) {
-            return Ok(Some(format!("installed package '{stem}'")));
+            return Ok(Some(format!("已安装的包 '{stem}'")));
         }
         // Names are also identities in the Character selector. Normalise using
         // the same package ID algorithm used at installation, so punctuation,
@@ -550,7 +541,7 @@ pub fn import_name_conflict(name: &str, installed: &[PathBuf]) -> Result<Option<
         if let Ok(bytes) = read(path) {
             if let Ok(other) = fidget_core::character::load(&bytes) {
                 if package_id(&other.name).is_ok_and(|other_id| other_id == id) {
-                    return Ok(Some(format!("installed Character '{}'", other.name)));
+                    return Ok(Some(format!("已安装的角色 '{}'", other.name)));
                 }
             }
         }
@@ -562,25 +553,23 @@ pub fn import_name_conflict(name: &str, installed: &[PathBuf]) -> Result<Option<
 ///
 /// Noclobber persistence refuses simultaneous imports and never exposes a half-written archive.
 fn save_import(directory: &Path, files: &PackageBytes, name: &str) -> Result<PathBuf, String> {
-    fs::create_dir_all(directory).map_err(|e| format!("Cannot create character directory: {e}"))?;
+    fs::create_dir_all(directory).map_err(|e| format!("无法创建角色目录：{e}"))?;
     let destination = directory.join(format!("{}.zip", package_id(name)?));
-    let temp = tempfile::NamedTempFile::new_in(directory)
-        .map_err(|e| format!("Cannot start character import: {e}"))?;
+    let temp =
+        tempfile::NamedTempFile::new_in(directory).map_err(|e| format!("无法开始导入角色：{e}"))?;
     let mut zip = zip::ZipWriter::new(temp);
     let stored: zip::write::FileOptions<'_, '_, ()> =
         zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Stored);
     for (name, bytes) in files {
         zip.start_file(name, stored)
-            .map_err(|e| format!("Cannot pack {name}: {e}"))?;
+            .map_err(|e| format!("无法打包 {name}：{e}"))?;
         zip.write_all(bytes)
-            .map_err(|e| format!("Cannot write {name}: {e}"))?;
+            .map_err(|e| format!("无法写入 {name}：{e}"))?;
     }
-    let temp = zip
-        .finish()
-        .map_err(|e| format!("Cannot finish character ZIP: {e}"))?;
+    let temp = zip.finish().map_err(|e| format!("无法完成角色 ZIP：{e}"))?;
     temp.persist_noclobber(&destination).map_err(|e| {
         format!(
-            "Cannot install {} (already exists or inaccessible): {}",
+            "无法安装 {}（已存在或无法访问）：{}",
             destination.display(),
             e.error
         )
@@ -598,12 +587,12 @@ pub fn import_package(
 ) -> Result<String, String> {
     let bytes = read(source).map_err(|e| e.to_string())?;
     let character = fidget_core::character::load(&bytes)
-        .map_err(|errors| format!("Character package is invalid:\n{}", errors.join("\n")))?;
+        .map_err(|errors| format!("角色包无效：\n{}", errors.join("\n")))?;
     // Both runtime file stems and normalised display names: a user ZIP could
     // otherwise silently shadow the built-in default at restart.
     if let Some(conflict) = import_name_conflict(&character.name, installed)? {
         return Err(format!(
-            "Cannot import '{}': it conflicts with {conflict}. Choose a different Character name.",
+            "无法导入 '{}'：它与 {conflict} 冲突。请选择其他角色名称。",
             character.name
         ));
     }
@@ -653,13 +642,13 @@ pub fn forget_import(
     may_forget: impl FnOnce(&str) -> Result<(), String>,
 ) -> Result<(), String> {
     if !safe_package_id(id) {
-        return Err("Invalid character package ID".to_string());
+        return Err("无效的角色包 ID".to_string());
     }
     let path = managed.join(format!("{id}.{ARCHIVE_EXTENSION}"));
     let character = fidget_core::character::load(&read(&path).map_err(|e| e.to_string())?)
         .map_err(|errors| errors.join("\n"))?;
     may_forget(&character.name)?;
-    fs::remove_file(path).map_err(|error| format!("Could not remove character: {error}"))
+    fs::remove_file(path).map_err(|error| format!("无法移除角色：{error}"))
 }
 
 #[cfg(test)]
@@ -727,7 +716,7 @@ mod tests {
             fs::write(many.join(format!("extra-{index}")), b"").unwrap();
         }
         let error = import_package(&managed, &[], &many).expect_err("too many files");
-        assert!(error.contains("more than 4096 files"), "{error}");
+        assert!(error.contains("超过 4096 个文件"), "{error}");
 
         let large = dir.join("large");
         write_package(&large);
@@ -737,7 +726,7 @@ mod tests {
             .set_len(MAX_PACKAGE_BYTES + 1)
             .unwrap();
         let error = import_package(&managed, &[], &large).expect_err("too many bytes");
-        assert!(error.contains("more than 64 MiB"), "{error}");
+        assert!(error.contains("超过 64 MiB"), "{error}");
 
         assert!(!managed.exists(), "nothing reached the imports folder");
     }
@@ -812,7 +801,7 @@ mod tests {
             "Buddy\u{2029}Bot",
         ] {
             let error = import_name_conflict(spoofed, &paths).unwrap_err();
-            assert!(error.contains("control characters"), "{error}");
+            assert!(error.contains("控制字符"), "{error}");
         }
         assert!(import_name_conflict("Hero Bot", &paths).unwrap().is_some());
         assert!(import_name_conflict("Incomplete", &paths)
@@ -1218,7 +1207,7 @@ mod tests {
 
         fs::create_dir_all(deepest.join("8")).expect("directories are creatable");
         let why = read_directory(&root).expect_err("one directory deeper is refused");
-        assert!(why.contains("nests deeper"), "{why}");
+        assert!(why.contains("嵌套超过"), "{why}");
     }
 
     #[test]
@@ -1340,10 +1329,7 @@ mod tests {
         let refusal = budget
             .charge(0)
             .expect_err("a third file is over a count of 2");
-        assert!(
-            refusal.starts_with("the package holds more than"),
-            "{refusal}"
-        );
+        assert!(refusal.starts_with("该包包含超过"), "{refusal}");
     }
 
     /// Two files that each fit but together pass the total: the bound is on
@@ -1359,10 +1345,7 @@ mod tests {
         let refusal = budget
             .charge(1)
             .expect_err("an eleventh byte is over a total of 10");
-        assert!(
-            refusal.starts_with("the package expands to more than"),
-            "{refusal}"
-        );
+        assert!(refusal.starts_with("该包展开后超过"), "{refusal}");
     }
 
     /// Unix only: Windows has no equivalent of a file its owner cannot open, and

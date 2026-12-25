@@ -814,7 +814,7 @@ pub fn chat_prompt(
             text: prompt,
             echo: false,
         }))
-        .map_err(|_| "Fidget is not listening.".to_string())
+        .map_err(|_| "Fidget 没有在监听。".to_string())
 }
 
 /// The user's pick on a forwarded permission request. The only path by which
@@ -890,7 +890,7 @@ fn select_harness_blocking(
     // The picker's own list, not a second copy of it: a name added to one and
     // not the other is a row the user can pick and this command then refuses.
     if !settings::form::HARNESS_PRESETS.contains(&harness.as_str()) {
-        return Err(format!("unknown Harness preset: {harness}"));
+        return Err(format!("未知的 Harness 预设：{harness}"));
     }
     let mut patch = settings::SettingsPatch::default();
     patch.set_text(settings::TextField::Harness, &harness);
@@ -919,7 +919,7 @@ pub async fn sign_in(
     // A missing row must not open a session under an empty Character. Wakes
     // key the slot on both, and an empty Character would not be the one they load.
     let Some(key) = session_key(&instance, &state) else {
-        return Err("unknown instance".to_string());
+        return Err("未知实例".to_string());
     };
     let Some(session) = harness::attached() else {
         return Err(harness::LOST.to_string());
@@ -928,7 +928,7 @@ pub async fn sign_in(
         session.sign_in(&method_id, &key.instance, &key.character, key.blank)
     })
     .await
-    .map_err(|why| format!("sign-in stopped: {why}"))?
+    .map_err(|why| format!("登录已停止：{why}"))?
 }
 
 /// Push a full opening to an already-open Chat surface, without creating

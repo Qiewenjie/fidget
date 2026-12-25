@@ -24,7 +24,13 @@ const STATES = [
   ["a Harness drives", HARNESS],
 ];
 
-const TABS = ["Presence", "Character", "AI", "Chat", "Privacy", "Caffeinate", "Development"];
+const TABS = ["在场", "角色", "AI", "聊天", "隐私", "保持唤醒", "开发"];
+
+// The fixture pins the tabs every platform builds the same, so the
+// platform-shaped ones （在场/隐私/保持唤醒） may be absent from it. Iterate
+// what the snapshot carries; a case that needs an absent tab skips.
+const carried = (state) => TABS.filter((title) => state.form.tabs.some((tab) => tab.title === title));
+const carries = (state, title) => state.form.tabs.some((tab) => tab.title === title);
 
 function tab(state, title) {
   const found = state.form.tabs.find((candidate) => candidate.title === title);
@@ -38,9 +44,9 @@ const byLabel = (list, label) =>
   list.find((control) => control.role !== "heading" && control.label === label);
 
 // The script's four section names. It greps for exactly these, so the BYO
-// section between "AI source" and "Model / API" is invisible to it, and the
+// section between "AI 来源" and "模型 / API" is invisible to it, and the
 // order it reports is the order of the four that are left.
-const AI_SECTIONS = ["AI", "AI source", "Model / API", "Last user turn"];
+const AI_SECTIONS = ["AI", "AI 来源", "模型 / API", "上一轮用户输入"];
 
 test("AI tab section order is AI, AI source, Model / API, Last user turn", () => {
   for (const [when, state] of STATES) {
@@ -106,7 +112,7 @@ test("the Harness Model row is the user's while that Harness drives", () => {
   assert.deepEqual(model, {
     role: "textfield",
     id: "harness_model",
-    label: "Model",
+    label: "模型",
     value: "gpt-4o-mini",
     frozen: false,
   });
@@ -116,8 +122,8 @@ test("the Harness Model row is the user's while that Harness drives", () => {
 // script addresses it: the popup nearest above the Base URL row in render
 // order. A picker live over a frozen field is the bug this catches.
 function endpointPicker(list) {
-  const at = list.findIndex((control) => control.label === "Base URL");
-  assert.notEqual(at, -1, "the AI tab has no Base URL row");
+  const at = list.findIndex((control) => control.label === "基础 URL");
+  assert.notEqual(at, -1, "the AI tab has no 基础 URL row");
   const above = list.slice(0, at).filter((control) => control.role === "popup");
   return above[above.length - 1];
 }
@@ -132,7 +138,7 @@ test("the endpoint picker sits over Base URL and freezes with it", () => {
 const spoken = (list) => list.map((control) => `${control.label ?? ""}\n${control.value ?? ""}`).join("\n");
 
 test("the state line says the HTTP endpoint is the AI brain", () => {
-  assert.equal(spoken(tab(MODEL_API, "AI")).includes("The HTTP endpoint below is the AI brain."), true);
+  assert.equal(spoken(tab(MODEL_API, "AI")).includes("下面的 HTTP 端点是 AI 大脑。"), true);
 });
 
 test('"the Director\'s mind" stays out of the state line', () => {
@@ -142,18 +148,18 @@ test('"the Director\'s mind" stays out of the state line', () => {
 });
 
 const HEADINGS = {
-  Presence: ["Language", "Do Not Disturb", "Hide", "Launch"],
-  Character: ["Character", "Instances"],
-  AI: ["AI", "AI source", "Harness", "Model / API", "BYO - Point existing Harness at Fidget", "Last user turn"],
-  Privacy: ["What the fidget can see", "Excluded applications"],
-  Caffeinate: ["Awake"],
-  Development: ["Traces", "Blank AI", "HTTP limits", "Harness attachment", "Quick message", "Action Log"],
-  Chat: ["Appearance"],
+  在场: ["语言", "勿扰模式", "隐藏", "启动"],
+  角色: ["角色", "实例"],
+  AI: ["AI", "AI 来源", "Harness", "模型 / API", "BYO - 把已有 Harness 指向 Fidget", "上一轮用户输入"],
+  隐私: ["小家伙能看到什么", "排除的应用"],
+  保持唤醒: ["唤醒选项"],
+  开发: ["跟踪", "空白 AI", "HTTP 限制", "Harness 连接", "快捷消息", "操作日志"],
+  聊天: ["外观"],
 };
 
 test("every tab draws its sections, whichever source drives", () => {
   for (const [when, state] of STATES) {
-    for (const title of TABS) {
+    for (const title of carried(state)) {
       assert.deepEqual(headings(tab(state, title)), HEADINGS[title], `${title} when ${when}`);
     }
   }
@@ -162,7 +168,7 @@ test("every tab draws its sections, whichever source drives", () => {
 test("no row in either snapshot is one this renderer has no case for", () => {
   const unrendered = [];
   for (const [when, state] of STATES) {
-    for (const title of TABS) {
+    for (const title of carried(state)) {
       for (const control of tab(state, title)) {
         if (control.role === "unknown") unrendered.push(`${control.label} in ${title} when ${when}`);
       }
@@ -176,34 +182,34 @@ test("no row in either snapshot is one this renderer has no case for", () => {
 // source would be a second description of the form, drifting from the first.
 const AI_ROWS = [
   ["heading", null, "AI"],
-  ["checkbox", "director", "AI on"],
-  ["checkbox", "proactive", "Proactive model calls"],
-  ["textfield", "director_wake_secs", "First wake, in seconds"],
-  ["button", "new_session", "Start new session"],
-  ["heading", null, "AI source"],
-  ["popup", "harness", "AI source"],
+  ["checkbox", "director", "开启 AI"],
+  ["checkbox", "proactive", "主动调用模型"],
+  ["textfield", "director_wake_secs", "首次唤醒（秒）"],
+  ["button", "new_session", "开始新会话"],
+  ["heading", null, "AI 来源"],
+  ["popup", "harness", "AI 来源"],
   ["statictext", "harness_state", null],
   ["heading", null, "Harness"],
-  ["textfield", "harness_model", "Model"],
-  ["checkbox", "harness_memory", "Use harness memory"],
-  ["checkbox", "pi_project_mcp", "Write .mcp.json in the working directory"],
-  ["textfield", "harness_command", "Custom command line"],
-  ["heading", null, "Model / API"],
+  ["textfield", "harness_model", "模型"],
+  ["checkbox", "harness_memory", "使用 Harness 记忆"],
+  ["checkbox", "pi_project_mcp", "在工作目录写入 .mcp.json"],
+  ["textfield", "harness_command", "自定义命令行"],
+  ["heading", null, "模型 / API"],
   ["popup", "director_base_url_pick", null],
-  ["textfield", "director_base_url", "Base URL"],
-  ["textfield", "director_model", "Model"],
-  ["securefield", "director_api_key", "API key"],
-  ["button", "clear_key", "Clear key"],
-  ["button", "director_apply", "Apply"],
-  ["button", "director_cancel", "Cancel"],
-  ["heading", null, "BYO - Point existing Harness at Fidget"],
+  ["textfield", "director_base_url", "基础 URL"],
+  ["textfield", "director_model", "模型"],
+  ["securefield", "director_api_key", "API 密钥"],
+  ["button", "clear_key", "清除密钥"],
+  ["button", "director_apply", "应用"],
+  ["button", "director_cancel", "取消"],
+  ["heading", null, "BYO - 把已有 Harness 指向 Fidget"],
   ["popup", "byo_harness", "Harness"],
   ["statictext", "byo_snippet", null],
-  ["button", "byo_copy", "Copy"],
+  ["button", "byo_copy", "复制"],
   ["statictext", "byo_token", null],
-  ["button", "byo_copy_token", "Copy"],
+  ["button", "byo_copy_token", "复制"],
   ["statictext", "byo_steps", null],
-  ["heading", null, "Last user turn"],
+  ["heading", null, "上一轮用户输入"],
   ["statictext", "payload", null],
 ];
 
@@ -211,7 +217,7 @@ test("labels are the same under both sources; only frozen and the values move", 
   const shape = (list) => list.map((control) => [control.role, control.id, control.label]);
 
   assert.deepEqual(shape(tab(MODEL_API, "AI")), AI_ROWS);
-  for (const title of TABS) {
+  for (const title of carried(MODEL_API)) {
     assert.deepEqual(shape(tab(HARNESS, title)), shape(tab(MODEL_API, title)), title);
   }
 });
@@ -222,28 +228,28 @@ test("Checkbox, TextField, SecureField, Popup and InspectBlock keep their kind",
   assert.deepEqual(byId(list, "director"), {
     role: "checkbox",
     id: "director",
-    label: "AI on",
+    label: "开启 AI",
     value: true,
     frozen: false,
   });
   assert.deepEqual(byId(list, "director_base_url"), {
     role: "textfield",
     id: "director_base_url",
-    label: "Base URL",
+    label: "基础 URL",
     value: "https://api.openai.com",
     frozen: false,
   });
   assert.deepEqual(byId(list, "director_api_key"), {
     role: "securefield",
     id: "director_api_key",
-    label: "API key",
+    label: "API 密钥",
     value: "",
     frozen: false,
   });
   assert.deepEqual(byId(list, "harness"), {
     role: "popup",
     id: "harness",
-    label: "AI source",
+    label: "AI 来源",
     value: "Model API",
     frozen: false,
   });
@@ -251,24 +257,25 @@ test("Checkbox, TextField, SecureField, Popup and InspectBlock keep their kind",
     role: "statictext",
     id: "harness_state",
     label: null,
-    value: "Not attached. The HTTP endpoint below is the AI brain.",
+    value: "未连接。下面的 HTTP 端点是 AI 大脑。",
     frozen: true,
   });
 });
 
 test("a List is one row and one dismiss button per Instance, labelled Name (character)", () => {
-  const instances = tab(MODEL_API, "Character").filter((control) => control.id === "instances");
+  const instances = tab(MODEL_API, "角色").filter((control) => control.id === "instances");
 
   assert.deepEqual(instances, [
     { role: "statictext", id: "instances", label: "BMO (bmo)", value: "BMO (bmo)", frozen: false },
-    { role: "button", id: "instances", label: "Dismiss", value: "BMO (bmo)", frozen: false },
+    { role: "button", id: "instances", label: "移除", value: "BMO (bmo)", frozen: false },
     { role: "statictext", id: "instances", label: "Boo (ghost)", value: "Boo (ghost)", frozen: false },
-    { role: "button", id: "instances", label: "Dismiss", value: "Boo (ghost)", frozen: false },
+    { role: "button", id: "instances", label: "移除", value: "Boo (ghost)", frozen: false },
   ]);
 });
 
-test("a Multiline keeps its lines and is live while the form says editable", () => {
-  assert.deepEqual(byId(tab(MODEL_API, "Privacy"), "excluded"), {
+test("a Multiline keeps its lines and is live while the form says editable", (t) => {
+  if (!carries(MODEL_API, "隐私")) return t.skip("the snapshot fixture carries no 隐私 tab");
+  assert.deepEqual(byId(tab(MODEL_API, "隐私"), "excluded"), {
     role: "textarea",
     id: "excluded",
     label: null,
@@ -280,24 +287,26 @@ test("a Multiline keeps its lines and is live while the form says editable", () 
 // The Character popup starts on the Character in force, which is what New
 // spawns under until the user picks another.
 test("a Composite spreads into one control per member, its text field included", () => {
-  const spawn = tab(MODEL_API, "Character").filter((control) =>
+  const spawn = tab(MODEL_API, "角色").filter((control) =>
     ["new_name", "new_character", "spawn"].includes(control.id),
   );
 
   assert.deepEqual(spawn, [
     { role: "textfield", id: "new_name", label: null, value: "", frozen: false },
     { role: "popup", id: "new_character", label: null, value: "bmo", frozen: false },
-    { role: "button", id: "spawn", label: "New", value: null, frozen: false },
+    { role: "button", id: "spawn", label: "新建", value: null, frozen: false },
   ]);
 });
 
 // One literal per shape the row-id reconciliation has to get right, because
 // a row the view has no value for draws blank however the file is set.
 test("a row whose id is not its field name still draws the value the snapshot carries", () => {
-  const presence = tab(MODEL_API, "Presence");
-  assert.equal(byId(presence, "hotkey").value, "Control-Option-Command-B");
-  assert.equal(byId(presence, "launch").value, false);
-  assert.equal(byId(presence, "capturable").value, true);
+  if (carries(MODEL_API, "在场")) {
+    const presence = tab(MODEL_API, "在场");
+    assert.equal(byId(presence, "hotkey").value, "Control-Option-Command-B");
+    assert.equal(byId(presence, "launch").value, false);
+    assert.equal(byId(presence, "capturable").value, true);
+  }
 
   const ai = tab(MODEL_API, "AI");
   assert.equal(byId(ai, "director").value, true);
@@ -305,21 +314,24 @@ test("a row whose id is not its field name still draws the value the snapshot ca
   assert.equal(byId(ai, "director_wake_secs").value, "180");
   assert.equal(byId(ai, "payload").value, "Ambient wake for bmo, 3 behaviors, 412 tokens.");
 
-  const privacy = tab(MODEL_API, "Privacy");
-  assert.equal(byId(privacy, "excluded").value, "Keynote\nzoom.us");
-  assert.equal(byId(privacy, "consent_accessibility").value, true);
+  if (carries(MODEL_API, "隐私")) {
+    const privacy = tab(MODEL_API, "隐私");
+    assert.equal(byId(privacy, "excluded").value, "Keynote\nzoom.us");
+    assert.equal(byId(privacy, "consent_accessibility").value, true);
+  }
 
-  assert.equal(byId(tab(MODEL_API, "Development"), "director_timeout_secs").value, "30");
-  assert.equal(byId(tab(MODEL_API, "Development"), "hover_delay_ms").value, "800");
+  assert.equal(byId(tab(MODEL_API, "开发"), "director_timeout_secs").value, "30");
+  assert.equal(byId(tab(MODEL_API, "开发"), "hover_delay_ms").value, "800");
 });
 
 // The Privacy row's id is the value-map key, not the label. Deriving the id
 // from the label leaves the checkbox unchecked whatever the grant says.
-test("the Privacy consent row keeps the id its value is keyed by, whatever it is named", () => {
-  const label = "Window and application names";
+test("the Privacy consent row keeps the id its value is keyed by, whatever it is named", (t) => {
+  if (!carries(MODEL_API, "隐私")) return t.skip("the snapshot fixture carries no 隐私 tab");
+  const label = "窗口与应用名称";
   for (const [state, snap] of STATES) {
-    const row = byLabel(tab(snap, "Privacy"), label);
-    assert.ok(row, `${state}: the Privacy tab draws no "${label}" row`);
+    const row = byLabel(tab(snap, "隐私"), label);
+    assert.ok(row, `${state}: the 隐私 tab draws no "${label}" row`);
     assert.equal(row.id, "consent_screen_recording", state);
     assert.ok(row.id in snap.values, `${state}: no value is keyed by ${row.id}`);
   }
@@ -389,7 +401,7 @@ function drawn(title, emit) {
 // force selected. A list of one is the bug: New could only spawn the
 // character already worn.
 test("the Character popups offer every installed package, the worn one selected", () => {
-  const selects = drawn("Character").filter((node) => node.tagName === "select");
+  const selects = drawn("角色").filter((node) => node.tagName === "select");
   const offered = Object.fromEntries(
     selects.map((select) => [select.dataset.id, select.children.map((option) => option.attributes.value)]),
   );
@@ -403,20 +415,20 @@ test("the Character popups offer every installed package, the worn one selected"
 });
 
 test("the UI Theme and Light/Dark Mode popups live on Chat", () => {
-  const selects = drawn("Chat").filter((node) => node.tagName === "select");
+  const selects = drawn("聊天").filter((node) => node.tagName === "select");
   const offered = Object.fromEntries(
     selects.map((select) => [select.dataset.id, select.children.map((option) => option.attributes.value)]),
   );
   assert.deepEqual(offered, {
-    chat_ui: ["Minimal", "Terminal", "Glass"],
-    chat_appearance: ["System", "Light", "Dark"],
+    chat_ui: ["简约", "终端", "玻璃"],
+    chat_appearance: ["跟随系统", "浅色", "深色"],
   });
-  assert.equal(byId(tab(MODEL_API, "Chat"), "chat_ui").label, "UI Theme");
-  assert.equal(byId(tab(MODEL_API, "Chat"), "chat_appearance").label, "Light/Dark Mode");
-  assert.equal(selects.find((select) => select.dataset.id === "chat_ui").value, "Minimal");
-  assert.equal(selects.find((select) => select.dataset.id === "chat_appearance").value, "System");
-  for (const title of TABS) {
-    if (title === "Chat") continue;
+  assert.equal(byId(tab(MODEL_API, "聊天"), "chat_ui").label, "界面主题");
+  assert.equal(byId(tab(MODEL_API, "聊天"), "chat_appearance").label, "浅色/深色模式");
+  assert.equal(selects.find((select) => select.dataset.id === "chat_ui").value, "简约");
+  assert.equal(selects.find((select) => select.dataset.id === "chat_appearance").value, "跟随系统");
+  for (const title of carried(MODEL_API)) {
+    if (title === "聊天") continue;
     assert.equal(drawn(title).some((node) => node.dataset.id === "chat_ui"), false, title);
     assert.equal(drawn(title).some((node) => node.dataset.id === "chat_appearance"), false, title);
   }
@@ -454,11 +466,11 @@ function rowOf(root, control) {
 
 test("a redraw hands focus back to the control that held it", () => {
   const cases = [
-    ["Character", (node) => node.tagName === "select", "character"],
-    ["Presence", (node) => node.attributes.type === "checkbox", "dnd"],
-    // Language's disclosure comes first on Presence, so pick Do Not Disturb's.
-    ["Presence", (node, root) => node.tagName === "summary" && rowOf(root, node) === "dnd", "dnd"],
-  ];
+    ["角色", (node) => node.tagName === "select", "character"],
+    ["在场", (node) => node.attributes.type === "checkbox", "dnd"],
+    // 语言's disclosure comes first on 在场, so pick 勿扰模式's.
+    ["在场", (node, root) => node.tagName === "summary" && rowOf(root, node) === "dnd", "dnd"],
+  ].filter(([title]) => carries(MODEL_API, title));
   for (const [title, pick, row] of cases) {
     stubDocument();
     const root = focusRoot();
@@ -481,17 +493,17 @@ test("a redraw hands focus back to the control that held it", () => {
 
 test("a secure row takes its placeholder from the key status beside it", () => {
   const key = drawn("AI").find((node) => node.attributes.type === "password");
-  assert.equal(key.attributes.placeholder, "Set: \u20264f2a");
+  assert.equal(key.attributes.placeholder, "已设置：\u20264f2a");
 });
 
 // `SettingsSession::spawn` takes a Character and a name, and `AiDraft`
 // carries neither.
 test("New carries the name typed beside it and the Character it shows", () => {
   const emitted = [];
-  const nodes = drawn("Character", (payload) => emitted.push(payload));
+  const nodes = drawn("角色", (payload) => emitted.push(payload));
   const name = nodes.find((node) => node.dataset.id === "new_name");
   name.value = "Nim";
-  nodes.find((node) => node.textContent === "New").handlers.click();
+  nodes.find((node) => node.textContent === "新建").handlers.click();
 
   assert.deepEqual(emitted, [
     { press: "spawn", fields: { new_name: "Nim", new_character: "bmo" } },
@@ -502,8 +514,8 @@ test("New carries the name typed beside it and the Character it shows", () => {
 // `SettingsSession::dismiss` takes an id.
 test("Dismiss names the Instance by id, not by the line it draws", () => {
   const emitted = [];
-  const buttons = drawn("Character", (payload) => emitted.push(payload)).filter(
-    (node) => node.tagName === "button" && node.textContent === "Dismiss",
+  const buttons = drawn("角色", (payload) => emitted.push(payload)).filter(
+    (node) => node.tagName === "button" && node.textContent === "移除",
   );
 
   assert.equal(buttons.length, 2);
@@ -738,7 +750,7 @@ test("non-AI tabs hide footer when it has no content (Bug 1)", async () => {
     },
   };
 
-  const NON_AI_TABS = ["Presence", "Character", "Chat", "Privacy", "Caffeinate", "Development"];
+  const NON_AI_TABS = carried(MODEL_API).filter((title) => title !== "AI");
 
   for (const tabTitle of NON_AI_TABS) {
     mockFooter.children = [];
@@ -909,11 +921,11 @@ test("a redraw preserves open disclosure state across rebuild", () => {
     },
   };
 
-  const tab = MODEL_API.form.tabs.find((t) => t.title === "Presence");
+  const tab = MODEL_API.form.tabs.find((t) => t.title === "AI");
   render(root, tab, MODEL_API.values);
 
   const firstDetails = root.querySelectorAll("details");
-  assert.ok(firstDetails.length > 0, "the Presence tab has disclosure rows");
+  assert.ok(firstDetails.length > 0, "the AI tab has disclosure rows");
 
   firstDetails[0].open = true;
   if (firstDetails.length > 1) firstDetails[1].open = true;

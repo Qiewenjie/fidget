@@ -15,32 +15,32 @@ export function untilWake(ms) {
   }
   const secs = Math.ceil(ms / 1000);
   if (secs <= 0) {
-    return "due";
+    return "已到";
   }
   if (secs < 60) {
-    return `${secs}s`;
+    return `${secs}秒`;
   }
   const mins = Math.ceil(secs / 60);
-  return mins < 60 ? `${mins}m` : `${Math.ceil(mins / 60)}h`;
+  return mins < 60 ? `${mins}分` : `${Math.ceil(mins / 60)}小时`;
 }
 
 // Writes `wake in 4m`, so a reader new to the bar sees a countdown. `wake due`
 // and `wake —` need no `in`.
 function wakeLabel(countdown) {
-  return countdown === "due" || countdown === NONE ? `wake ${countdown}` : `wake in ${countdown}`;
+  return countdown === "已到" ? "该唤醒了" : countdown === NONE ? `唤醒 ${countdown}` : `${countdown}后唤醒`;
 }
 
 // The Shell's key for who owns the art on screen, as the label the bar
 // shows. Exact and case-sensitive, since the labels are the vocabulary.
 const SOURCE_LABELS = {
-  idle_loop: "Idle Loop",
-  engine: "Engine",
-  local_director: "Local Director",
-  ai_requested: "AI Requested",
+  idle_loop: "空闲循环",
+  engine: "引擎",
+  local_director: "本地导演",
+  ai_requested: "AI 请求",
   ai_mcp: "AI MCP",
-  user_invoked: "User Invoked",
-  ai_feedback: "AI Feedback",
-  onboarding: "Onboarding",
+  user_invoked: "用户触发",
+  ai_feedback: "AI 反馈",
+  onboarding: "新手引导",
 };
 
 // One push, plus how much of its countdown is left, as each cell's text.
@@ -55,7 +55,7 @@ export function statusCells(status, msLeft) {
     facing: status ? (status.facing < 0 ? "←" : "→") : "",
     // One fact, not both. This cell held the widest pair, and a wake resets
     // the countdown, so under a turn on the wire it is always the full wait.
-    director: status?.thinking ? "thinking" : wakeLabel(untilWake(status ? msLeft : null)),
+    director: status?.thinking ? "思考中" : wakeLabel(untilWake(status ? msLeft : null)),
     happened: status?.happened ?? NONE,
     // A dash until a push names a source this window knows. Never a guess.
     source: SOURCE_LABELS[status?.source] ?? NONE,
@@ -74,10 +74,10 @@ function animationCell(status) {
 // What the fidget is doing right now, without Primitive or State vocabulary.
 export function plainStatus(status, msLeft) {
   if (!status) {
-    return "Starting up…";
+    return "正在启动…";
   }
   if (status.thinking) {
-    return "Thinking…";
+    return "思考中…";
   }
 
   let parts = [];
@@ -85,7 +85,7 @@ export function plainStatus(status, msLeft) {
   if (activity) {
     parts.push(activity);
   } else {
-    parts.push("Idle");
+    parts.push("空闲");
   }
 
   const cue = humanizeHappened(status.happened);
@@ -94,8 +94,8 @@ export function plainStatus(status, msLeft) {
   }
 
   const wake = untilWake(msLeft);
-  if (wake !== "due" && wake !== NONE && !cue) {
-    parts.push(`next thought in ${wake}`);
+  if (wake !== "已到" && wake !== NONE && !cue) {
+    parts.push(`${wake}后有下一个想法`);
   }
 
   return parts.join(" · ");
@@ -161,15 +161,15 @@ function humanizeHappened(happened) {
   }
 
   const map = {
-    poked: "just poked",
-    summoned: "just summoned",
-    thrown: "just thrown",
-    grabbed: "just grabbed",
-    dropped: "just dropped",
-    "spoken to": "just spoken to",
+    poked: "刚被戳了一下",
+    summoned: "刚被召唤",
+    thrown: "刚被扔出去",
+    grabbed: "刚被拎起来",
+    dropped: "刚被放下",
+    "spoken to": "刚被搭话",
   };
 
-  return map[happened] || `just ${happened}`;
+  return map[happened] || `刚${happened}`;
 }
 
 function cleanName(raw) {
@@ -187,7 +187,7 @@ export function mindLine(opening) {
     return "";
   }
   if (!opening.enabled) {
-    return "static weights";
+    return "静态权重";
   }
   const harness = opening.harness;
   if (!harness) {
@@ -196,29 +196,29 @@ export function mindLine(opening) {
     return opening.model && opening.host ? `${opening.model} · ${opening.host}` : "";
   }
   if (harness.login) {
-    return `${harness.name} · not signed in — \`${harness.login}\``;
+    return `${harness.name} · 未登录 — \`${harness.login}\``;
   }
   if (harness.missing) {
-    return `${harness.name} · \`${harness.missing}\` is not installed`;
+    return `${harness.name} · \`${harness.missing}\` 尚未安装`;
   }
   if (harness.unhealthy) {
-    return `${harness.name} · unhealthy`;
+    return `${harness.name} · 状态异常`;
   }
   // Before `not running`. Over the handshake that names a state the user
   // would have to act on, when the only thing to do is wait.
   if (harness.initializing) {
-    return `${harness.name} · starting`;
+    return `${harness.name} · 正在启动`;
   }
   if (harness.failed) {
-    return `${harness.name} · failed to start`;
+    return `${harness.name} · 启动失败`;
   }
   if (!harness.alive) {
-    return `${harness.name} · not running`;
+    return `${harness.name} · 未运行`;
   }
   if (!harness.session) {
-    return `${harness.name} · no session yet`;
+    return `${harness.name} · 还没有会话`;
   }
   // The head of the id. A full UUID pushes the Instance name off a 420-point
   // header, and Settings draws the id in full, so the head cannot disagree.
-  return `${harness.name} · session ${harness.session.slice(0, 8)}`;
+  return `${harness.name} · 会话 ${harness.session.slice(0, 8)}`;
 }

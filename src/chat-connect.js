@@ -20,7 +20,7 @@ const BUTTONS_ONLY = new Set(["antigravity"]);
 
 export function harnessDisplayName(opening) {
   const key = opening?.harness_name || opening?.harness?.name;
-  return DISPLAY_NAMES[key] || key || "The Harness";
+  return DISPLAY_NAMES[key] || key || "Harness";
 }
 
 // No login means no actions, even if `sign_in` is still on the opening.
@@ -59,14 +59,14 @@ export function canAnswer(opening) {
 
 export function composerPlaceholder(opening) {
   if (canAnswer(opening)) {
-    return `Ask ${opening.name}…`;
+    return `问 ${opening.name}…`;
   }
   // The composer is the one surface a user types into, so a wait that ends
   // on its own says so rather than reading as a dead end.
   if (opening?.harness?.initializing) {
-    return `Starting ${harnessDisplayName(opening)}…`;
+    return `正在启动 ${harnessDisplayName(opening)}…`;
   }
-  return "Nothing can answer yet";
+  return "还没有能回答的";
 }
 
 // Strings the landing paints. Facts come from the opening. This file owns
@@ -83,20 +83,20 @@ export function landingCopy(opening) {
     const buttons = signIn.length > 0;
     const terminal = !BUTTONS_ONLY.has(opening.harness_name);
     return {
-      title: `${name} needs login`,
+      title: `${name} 需要登录`,
       lede: terminal
-        ? `${name} is running but not signed in. Sign in, then press Retry, or pick a different Harness below.`
-        : `${name} is running but not signed in. Sign in, or pick a different Harness below.`,
+        ? `${name} 正在运行但尚未登录。登录后点击重试，或在下方选择其他 Harness。`
+        : `${name} 正在运行但尚未登录。请登录，或在下方选择其他 Harness。`,
       // Retry re-asks the Harness already picked. The buttons stay for a
       // different one.
       retry: true,
       command: terminal ? opening.login : null,
-      signInLabel: buttons ? "Login using:" : null,
-      hint: buttons ? "Or run this in a terminal:" : "Run this in a terminal:",
+      signInLabel: buttons ? "登录方式：" : null,
+      hint: buttons ? "或在终端运行：" : "在终端运行：",
       // The Harness opens the browser itself and may prefill a code that never
       // reaches us. The click is what the user vouches for.
       signInWaiting: buttons
-        ? `Finish signing in in your browser. Any code on that page came from ${name}, so continue only if you just clicked this button.`
+        ? `在浏览器里完成登录。该页面上的任何代码都来自 ${name}，只有你刚点击了这个按钮时才继续。`
         : null,
       signIn,
     };
@@ -104,8 +104,8 @@ export function landingCopy(opening) {
 
   if (!opening?.configured) {
     return {
-      title: "Connect a Harness to get started",
-      lede: "Choose an agent runtime to power this chat. Each signs in on its own — no credentials stored here.",
+      title: "连接一个 Harness 开始使用",
+      lede: "选择一个智能体运行时来驱动这个聊天。每个运行时各自登录——这里不保存凭据。",
       command: null,
       signInLabel: null,
       hint: null,
@@ -115,8 +115,8 @@ export function landingCopy(opening) {
 
   if (!opening.enabled) {
     return {
-      title: "Chat is switched off",
-      lede: "Turn AI back on in Settings, or connect a Harness below.",
+      title: "聊天已关闭",
+      lede: "在设置里重新打开 AI，或在下方连接一个 Harness。",
       command: null,
       signInLabel: null,
       hint: null,
@@ -125,10 +125,10 @@ export function landingCopy(opening) {
   }
 
   if (missing) {
-    const installHint = harness.install ? ` Install from ${harness.install}.` : "";
+    const installHint = harness.install ? ` 可从 ${harness.install} 安装。` : "";
     return {
-      title: `${name} needs \`${missing}\``,
-      lede: `\`${missing}\` is not installed. Fidget does not bundle \`${missing}\`.${installHint} Then press ${name} again, or pick a different Harness below.`,
+      title: `${name} 需要 \`${missing}\``,
+      lede: `\`${missing}\` 尚未安装。Fidget 不自带 \`${missing}\`。${installHint} 然后再次点击 ${name}，或在下方选择其他 Harness。`,
       command: null,
       signInLabel: null,
       hint: null,
@@ -138,8 +138,8 @@ export function landingCopy(opening) {
 
   if (harness?.initializing) {
     return {
-      title: `Initializing ${name}…`,
-      lede: `${name} is starting up. First run may download and can take a while. Chat will be ready when the Harness answers.`,
+      title: `正在初始化 ${name}…`,
+      lede: `${name} 正在启动。首次运行可能需要下载，可能要等一会儿。Harness 响应后聊天即可使用。`,
       command: null,
       signInLabel: null,
       hint: null,
@@ -159,16 +159,16 @@ export function landingCopy(opening) {
     if (!command) {
       lede = `${why}.`;
     } else if (output) {
-      lede = `It ${why}. This is what it printed:`;
+      lede = `它 ${why}。以下是它的输出：`;
     } else {
-      lede = `It ${why}, and printed nothing.`;
+      lede = `它 ${why}，且没有任何输出。`;
     }
     return {
-      kicker: "Harness error",
-      title: `${preset ? name : "Harness"} couldn't start`,
+      kicker: "Harness 出错",
+      title: `${preset ? name : "Harness"} 启动失败`,
       lede,
       failure: { command: command || null, output: output || null, nodeCheck: nodeCheck || null },
-      next: "Fix the error above, then pick it again, or pick a different Harness below.",
+      next: "修复上面的错误后重新选择它，或在下方选择其他 Harness。",
       command: null,
       signInLabel: null,
       hint: null,
@@ -178,8 +178,8 @@ export function landingCopy(opening) {
 
   if (harness && !harness.alive) {
     return {
-      title: `${name} is not running`,
-      lede: `${name} is set but has not come up. Static weights answer until it does. Pick a different Harness below.`,
+      title: `${name} 未运行`,
+      lede: `${name} 已设置但还没启动。在此之前由静态权重回答。在下方选择其他 Harness。`,
       command: null,
       signInLabel: null,
       hint: null,
@@ -188,8 +188,8 @@ export function landingCopy(opening) {
   }
 
   return {
-    title: "Chat is switched off",
-    lede: "Turn AI back on in Settings, or connect a Harness below.",
+    title: "聊天已关闭",
+    lede: "在设置里重新打开 AI，或在下方连接一个 Harness。",
     command: null,
     signInLabel: null,
     hint: null,

@@ -6,7 +6,7 @@ import { emptyJsonBlock, onlyEmptyJson, stripUnsafe } from "./markdown.js";
 
 // Said as a sentence, so the absence reads as the Harness's, not as detail
 // this window dropped.
-const SILENT = "The Harness asked for permission without saying what for.";
+const SILENT = "Harness 请求了权限，但没说明用途。";
 
 // What the row draws, in order. `markdown` is Harness content, or `input`
 // as a JSON fence when there is no content.
@@ -59,14 +59,14 @@ export function inputMarkdown(input) {
 // drops what could hide or reverse text.
 export function elicitSays(form) {
   const message = stripUnsafe(form?.message ?? "");
-  return message.trim() ? message : "The Harness asked a question without saying what for.";
+  return message.trim() ? message : "Harness 提了个问题，但没说明内容。";
 }
 
 // Answers in order, Decline last, because the protocol treats it as a valid
 // answer. A URL form's one yes opens its link. A null `value` is Decline.
 export function elicitChoices(form) {
   const choices = form?.url
-    ? [{ name: "Open", value: "open", url: form.url }]
+    ? [{ name: "打开", value: "open", url: form.url }]
     : (form?.options ?? []).map((option) => ({ name: option.name || option.value, value: option.value }));
-  return [...choices, { name: "Decline", value: null }];
+  return [...choices, { name: "拒绝", value: null }];
 }

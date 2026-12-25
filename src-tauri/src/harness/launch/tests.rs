@@ -899,12 +899,11 @@ fn missing_binary_messages_include_install_urls() {
 fn an_npx_launcher_that_exits_says_to_check_node() {
     assert_eq!(
         exited(&launch(Some("codex")).unwrap(), None, String::new()).sentence(),
-        "`npx -y @agentclientprotocol/codex-acp@latest` exited before initialize. \
-         `npx` runs on Node.js: run `node --version` in a terminal to check that it starts."
+        "`npx -y @agentclientprotocol/codex-acp@latest` 在 initialize 前退出. `npx` 运行在 Node.js 上：在终端运行 `node --version` 检查它能否启动。"
     );
     assert_eq!(
         exited(&launch(Some("hermes")).unwrap(), None, String::new()).sentence(),
-        "`hermes acp` exited before initialize."
+        "`hermes acp` 在 initialize 前退出."
     );
 }
 
@@ -1048,7 +1047,7 @@ fn login_command_takes_the_table_for_a_named_harness_and_the_handshake_for_a_cus
     assert_eq!(login_command("x", &hint(None)), "ChatGPT");
     assert_eq!(
         login_command("x", &Handshake::default()),
-        "x (run it once in a terminal and sign in)"
+        "x（在终端运行一次并登录）"
     );
 }
 
@@ -1073,7 +1072,7 @@ fn every_named_harness_documents_a_login_for_the_users_own_terminal() {
         assert!(launch(Some(name)).is_some(), "{name} is not a named row");
         let hint = login_hint(name);
         assert!(
-            !hint.contains("run it once"),
+            !hint.contains("在终端运行一次"),
             "{name} falls through to the unnamed hint: {hint}"
         );
         assert_eq!(hint, login_command(name, &Handshake::default()));
@@ -1405,21 +1404,21 @@ fn the_probe_header_names_the_switch_that_was_passed() {
             .memory_switch(memory, None)
             .line()
     };
-    let none = "Fidget passes no switch. Fidget has none for this setting on this Harness";
+    let none = "Fidget 不传入开关。Fidget 对此 Harness 的此设置没有开关";
     assert_eq!(
         switch("claude", false),
-        "Fidget passes CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"
+        "Fidget 传入 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"
     );
-    assert_eq!(switch("grok", true), "Fidget passes GROK_MEMORY=1");
+    assert_eq!(switch("grok", true), "Fidget 传入 GROK_MEMORY=1");
     assert_eq!(
         switch("codex", false),
-        "Fidget passes CODEX_CONFIG features.memories=false"
+        "Fidget 传入 CODEX_CONFIG features.memories=false"
     );
-    assert_eq!(switch("copilot", false), "Fidget passes --deny-tool=memory");
+    assert_eq!(switch("copilot", false), "Fidget 传入 --deny-tool=memory");
     assert_eq!(switch("copilot", true), none);
     assert_eq!(
         switch("goose", true),
-        "Fidget passes --with-builtin developer,memory"
+        "Fidget 传入 --with-builtin developer,memory"
     );
     assert_eq!(switch("pi", false), none);
 }
@@ -1440,7 +1439,7 @@ fn the_header_does_not_claim_a_switch_the_launch_line_owns() {
     };
     assert_eq!(
         custom.memory_switch(true, None).line(),
-        "Fidget passes no switch. The launch line already sets --with-builtin"
+        "Fidget 不传入开关。启动行已设置 --with-builtin"
     );
     let command = custom.command(&tmp_attach(), false, None, true);
     assert_eq!(
@@ -1462,7 +1461,7 @@ fn the_header_says_so_when_the_codex_switch_could_not_be_applied() {
         .memory_switch(false, Some("not json at all"))
         .line();
     assert!(
-        line.starts_with("Fidget passes no switch. CODEX_CONFIG is not"),
+        line.starts_with("Fidget 不传入开关。CODEX_CONFIG 不是"),
         "{line}"
     );
     assert!(!line.contains("not json at all"), "{line}");

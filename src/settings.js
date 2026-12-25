@@ -19,8 +19,8 @@ const MODEL_API = "Model API";
 // Apply and Cancel sit in the Model / API section but commit the whole tab.
 const FOOTER_ROW = "director_actions";
 const OFF_NOTE = Object.freeze({
-  harness: "Not in use: the AI source is Model API.",
-  model_api: "Not in use: the AI source is a Harness.",
+  harness: "未使用：AI 来源为 Model API。",
+  model_api: "未使用：AI 来源为 Harness。",
 });
 
 // A section serving the source the picker does not name is off, and its rows
@@ -120,7 +120,7 @@ function el(tag, attrs = {}, ...children) {
 // state reserves no space, and a reader announces it as a disclosure.
 function disclosure(text) {
   return text
-    ? el("details", { class: "set-disclosure" }, el("summary", { text: "What is this?" }), el("p", { text }))
+    ? el("details", { class: "set-disclosure" }, el("summary", { text: "这是什么？" }), el("p", { text }))
     : null;
 }
 
@@ -340,7 +340,7 @@ function drawRow(row, values, emit, stage, tab, shortcut = null) {
       );
     }
     default:
-      return el("div", { class: "set-row set-unknown", text: `unrendered row type ${row.type}` });
+      return el("div", { class: "set-row set-unknown", text: `未渲染的行类型 ${row.type}` });
   }
 }
 
@@ -499,7 +499,7 @@ export function stageDraft(draft, id, value) {
 // Apply and Cancel report only a draft that differs from the store.
 export function pressFeedback(press, draft, values) {
   if (Object.keys(pruneDraft(draft, values)).length === 0) return null;
-  return press === "director_cancel" ? "Changes discarded." : "Changes applied.";
+  return press === "director_cancel" ? "已放弃更改。" : "已应用更改。";
 }
 
 export async function handleEvent(payload) {
@@ -590,7 +590,7 @@ export function showError(message, onRetry) {
 
   if (onRetry) {
     const retryButton = document.createElement("button");
-    retryButton.textContent = "Retry";
+    retryButton.textContent = "重试";
     retryButton.type = "button";
     retryButton.addEventListener("click", onRetry);
     errorDiv.appendChild(retryButton);
@@ -631,10 +631,12 @@ if (typeof document !== "undefined") {
         if (lastSnapshotPromise === currentLoad) {
           currentForm = snapshot.form;
           currentValues = snapshot.view;
-          // The view carries the Chat rows' titles ("Glass", "Dark"); the
+          // The view carries the Chat rows' titles ("玻璃", "深色"); the
           // helpers take Chat's lowercase wire values.
-          applyChatUiClass(root, String(currentValues.chat_ui).toLowerCase());
-          applyChatAppearance(String(currentValues.chat_appearance).toLowerCase());
+          const uiWire = { "简约": "minimal", "终端": "terminal", "玻璃": "glass" };
+          const appearanceWire = { "跟随系统": "system", "浅色": "light", "深色": "dark" };
+          applyChatUiClass(root, uiWire[currentValues.chat_ui] ?? String(currentValues.chat_ui).toLowerCase());
+          applyChatAppearance(appearanceWire[currentValues.chat_appearance] ?? String(currentValues.chat_appearance).toLowerCase());
           applyPlatform(root, snapshot.platform);
           draft = pruneDraft(draft, currentValues);
           applyTabBar();
@@ -646,7 +648,7 @@ if (typeof document !== "undefined") {
         }
       } catch (err) {
         if (lastSnapshotPromise === currentLoad) {
-          showError("Could not load settings. Check that the app is running.", () => loadSnapshot());
+          showError("无法加载设置。请确认应用正在运行。", () => loadSnapshot());
         }
       }
     })();
@@ -674,7 +676,7 @@ if (typeof document !== "undefined") {
         await loadSnapshot();
       }
     } catch (err) {
-      showError("Could not save changes. Check your connection.", () => {
+      showError("无法保存更改。请检查连接。", () => {
         emitEvent(payload);
       });
     }
@@ -687,16 +689,16 @@ if (typeof document !== "undefined") {
     const buttons = [...tablist.querySelectorAll('[role="tab"]')];
     const drawn = new Set(
       tabsTheFormDraws(
-        buttons.map((button) => button.textContent),
+        buttons.map((button) => button.dataset.title ?? button.textContent),
         currentForm,
       ),
     );
     for (const button of buttons) {
-      button.hidden = !drawn.has(button.textContent);
+      button.hidden = !drawn.has(button.dataset.title ?? button.textContent);
     }
     const selected = tablist.querySelector('[role="tab"][aria-selected="true"]');
     if (selected && !selected.hidden) {
-      currentTabIndex = selectTab(currentForm, selected.textContent);
+      currentTabIndex = selectTab(currentForm, selected.dataset.title ?? selected.textContent);
       return;
     }
     currentTabIndex = 0;
@@ -711,7 +713,7 @@ if (typeof document !== "undefined") {
     const tab = currentForm.tabs[currentTabIndex];
     if (tab) {
       render(panel, tab, { ...currentValues, ...draft }, emitEvent, stage);
-      if (tab.title === "Character") mountCharacterImports(panel);
+      if (tab.title === "角色") mountCharacterImports(panel);
       if (feedback && tab.title === "AI") {
         document.getElementById("set-footer")?.append(el("p", {
           class: "set-feedback",
@@ -729,7 +731,7 @@ if (typeof document !== "undefined") {
     const tablist = document.querySelector('[role="tablist"]');
     const tabs = tablist ? Array.from(tablist.querySelectorAll('[role="tab"]')) : [];
     currentTabIndex = selectTab(currentForm, reveal.tab);
-    const chosen = tabs.find((button) => button.textContent === reveal.tab);
+    const chosen = tabs.find((button) => (button.dataset.title ?? button.textContent) === reveal.tab);
     for (const button of tabs) {
       button.setAttribute("aria-selected", String(button === chosen));
     }
@@ -759,7 +761,7 @@ if (typeof document !== "undefined") {
         feedback = null;
         // By title. A build without Caffeinate hides its button between Privacy
         // and Development.
-        currentTabIndex = currentForm ? selectTab(currentForm, tab.textContent) : i;
+        currentTabIndex = currentForm ? selectTab(currentForm, tab.dataset.title ?? tab.textContent) : i;
         for (let j = 0; j < tabs.length; j++) {
           tabs[j].setAttribute("aria-selected", String(j === i));
         }
@@ -830,8 +832,8 @@ if (typeof document !== "undefined") {
       panel.style.color = "var(--txt)";
       const p = document.createElement("p");
       p.textContent =
-        "Settings could not initialize: Tauri API is not available. " +
-        "This is a packaging or WebView2 issue. Please restart the application.";
+        "设置无法初始化：Tauri API 不可用。" +
+        "这是打包或 WebView2 问题。请重启应用。";
       panel.appendChild(p);
     }
   }

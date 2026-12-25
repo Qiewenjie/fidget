@@ -1,10 +1,10 @@
 {
   "tabs": [
     {
-      "title": "Presence",
+      "title": "在场",
       "sections": [
         {
-          "heading": "Language",
+          "heading": "语言",
           "serves": null,
           "rows": [
             {
@@ -12,16 +12,17 @@
               "id": "language",
               "label": null,
               "writes": "Language",
-              "help": "Preferred language for the character's replies. The interface stays in English.",
+              "help": "角色回复的首选语言。界面为简体中文。",
               "options": [
-                "System",
+                "跟随系统",
+                "简体中文",
                 "English",
                 "Français",
                 "Español"
               ],
               "frozen": false,
               "batched": false,
-              "disclosure": "The character may follow the user's language when they write in another language. Behavior names are never translated.",
+              "disclosure": "当你用其他语言书写时，角色可能会跟随你的语言。行为名称永不翻译。",
               "status": null
             }
           ],
@@ -30,31 +31,31 @@
           "status": null
         },
         {
-          "heading": "Do Not Disturb",
+          "heading": "勿扰模式",
           "serves": null,
           "rows": [
             {
               "type": "Checkbox",
               "id": "dnd",
-              "label": "Do Not Disturb",
+              "label": "勿扰模式",
               "writes": "DoNotDisturb",
               "frozen": false,
               "batched": false,
-              "help": "Stays on screen, silences sounds, stops initiating actions.",
+              "help": "留在屏幕上，静音，停止主动行动。",
               "comment": null,
-              "disclosure": "Do Not Disturb leaves the fidget visible but quiet: it starts no wakes on its own and refuses Behavior proposals. Quick messages, Chat replies, and the speech bubble still work, and so do Poke, Grab, and Throw. The Cue (visual + sound) acknowledges each interaction. This switch silences the sound and keeps the visual.",
+              "disclosure": "勿扰模式让小家伙保持可见但安静：它不会自行唤醒，也会拒绝行为提议。快捷消息、聊天回复和对话气泡仍可使用，戳一下、抓取和扔出也一样。提示反馈（视觉+声音）会回应每次互动。此开关让声音静音，保留视觉效果。",
               "status": null
             },
             {
               "type": "Checkbox",
               "id": "sound",
-              "label": "Sound",
+              "label": "声音",
               "writes": "Sound",
               "frozen": false,
               "batched": false,
-              "help": "Off silences audio cues.",
+              "help": "关闭后，音频提示静音。",
               "comment": null,
-              "disclosure": "A synthesized sound accompanies each Cue. This switch silences them. Do Not Disturb (above) takes the sound with it.",
+              "disclosure": "每次提示反馈都伴有合成声音。此开关让它们静音。勿扰模式（上方）也会带走声音。",
               "status": null
             }
           ],
@@ -63,17 +64,17 @@
           "status": null
         },
         {
-          "heading": "Hide",
+          "heading": "隐藏",
           "serves": null,
           "rows": [
             {
               "type": "Checkbox",
               "id": "hidden",
-              "label": "Go away",
+              "label": "躲起来",
               "writes": "Hidden",
               "frozen": false,
               "batched": false,
-              "help": "Go off screen. But still exist.",
+              "help": "离开屏幕。但仍然存在。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -81,11 +82,11 @@
             {
               "type": "Checkbox",
               "id": "fullscreen",
-              "label": "Hide in fullscreen apps",
+              "label": "在全屏应用中隐藏",
               "writes": "HideInFullscreen",
               "frozen": false,
               "batched": false,
-              "help": "Steps aside for fullscreen apps.",
+              "help": "为全屏应用让开。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -93,11 +94,11 @@
             {
               "type": "Checkbox",
               "id": "capturable",
-              "label": "Appear in screenshots and screen shares",
+              "label": "出现在截图和屏幕共享中",
               "writes": "Capturable",
               "frozen": false,
               "batched": false,
-              "help": "Checked: visible in captures. Unchecked: excluded. Needs restart.",
+              "help": "勾选：在捕获中可见。取消勾选：排除。需要重启。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -105,8 +106,8 @@
             {
               "type": "InspectBlock",
               "id": "hotkey",
-              "label": "Hide/Show Toggle",
-              "help": "Hides or shows from any app.",
+              "label": "隐藏/显示切换",
+              "help": "在任何应用中隐藏或显示。",
               "disclosure": null,
               "status": null
             }
@@ -116,17 +117,17 @@
           "status": null
         },
         {
-          "heading": "Launch",
+          "heading": "启动",
           "serves": null,
           "rows": [
             {
               "type": "Checkbox",
               "id": "launch",
-              "label": "Launch at login (unimplemented)",
+              "label": "登录时启动（未实现）",
               "writes": "LaunchAtLogin",
               "frozen": true,
               "batched": false,
-              "help": "Not available yet.",
+              "help": "尚不可用。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -139,10 +140,10 @@
       ]
     },
     {
-      "title": "Character",
+      "title": "角色",
       "sections": [
         {
-          "heading": "Character",
+          "heading": "角色",
           "serves": null,
           "rows": [
             {
@@ -150,14 +151,14 @@
               "id": "character",
               "label": null,
               "writes": "Character",
-              "help": "The character your fidget wears. Read from /Users/buddy/Library/Application Support/fidget/characters.",
+              "help": "你的小家伙所用的角色。从 /Users/buddy/Library/Application Support/fidget/characters 读取。",
               "options": [
                 "bmo",
                 "ghost"
               ],
               "frozen": false,
               "batched": false,
-              "disclosure": "Characters are packages: art, personality, and behaviors bundled together. Two ship with the app.",
+              "disclosure": "角色是打包好的：美术、性格和行为捆绑在一起。应用自带两个。",
               "status": null
             }
           ],
@@ -166,15 +167,15 @@
           "status": null
         },
         {
-          "heading": "Instances",
+          "heading": "实例",
           "serves": null,
           "rows": [
             {
               "type": "List",
               "id": "instances",
-              "dismiss_label": "Dismiss",
-              "help": "Fidgets on screen now.",
-              "disclosure": "An Instance is one spawned fidget: a Character plus a user-given name and a stable id. Instances differ in personality (Instance Prompt) and behavior."
+              "dismiss_label": "移除",
+              "help": "当前在屏幕上的小家伙。",
+              "disclosure": "实例是一个已生成的小家伙：一个角色加上用户给的名字和稳定的 id。实例之间在性格（实例提示词）和行为上有所不同。"
             },
             {
               "type": "Composite",
@@ -183,7 +184,7 @@
                 {
                   "type": "TextField",
                   "id": "new_name",
-                  "placeholder": "Name"
+                  "placeholder": "名称"
                 },
                 {
                   "type": "Popup",
@@ -198,11 +199,11 @@
                 {
                   "type": "Button",
                   "id": "spawn",
-                  "label": "New",
+                  "label": "新建",
                   "frozen": false
                 }
               ],
-              "help": "Adds another fidget.",
+              "help": "再添加一个小家伙。",
               "disclosure": null
             }
           ],
@@ -222,31 +223,31 @@
             {
               "type": "Checkbox",
               "id": "director",
-              "label": "AI on",
+              "label": "开启 AI",
               "writes": "DirectorEnabled",
               "frozen": false,
               "batched": true,
-              "help": "Lets the model pick what happens next.",
+              "help": "让模型决定接下来发生什么。",
               "comment": null,
-              "disclosure": "With this off, the fidget runs on static weights: predefined behaviors chosen by their declared weights, no model involved. With it on and no Harness attached, the HTTP endpoint (base URL, model, and key below) proposes behaviors and short lines. With it on and a Harness attached that answers, that Harness is the \"AI brain\" for every Instance.",
+              "disclosure": "关闭时，小家伙靠静态权重运行：按预定义权重挑选行为，不涉及模型。开启且未连接 Harness 时，HTTP 端点（下面的基础 URL、模型和密钥）会提出行为和短句。开启且已连接能应答的 Harness 时，该 Harness 是每个实例的「AI 大脑」。",
               "status": null
             },
             {
               "type": "Checkbox",
               "id": "proactive",
-              "label": "Proactive model calls",
+              "label": "主动调用模型",
               "writes": "ProactiveWakes",
               "frozen": false,
               "batched": true,
-              "help": "Acts on its own, not only when asked.",
+              "help": "会主动行动，不只在被问时才动。",
               "comment": null,
-              "disclosure": "Proactive model calls address you after being idle long enough, on an exponential backoff. With this off, wakes are reactive only — you have to address it first. The switch below sets how long the first one waits.",
+              "disclosure": "主动调用模型会在空闲足够久后向你搭话，间隔按指数退避。关闭后，唤醒只作被动响应——你得先跟它说话。下面的开关决定第一次等待多久。",
               "status": null
             },
             {
               "type": "TextField",
               "id": "director_wake_secs",
-              "label": "First wake, in seconds",
+              "label": "首次唤醒（秒）",
               "placeholder": "120",
               "writes": "DirectorWakeSecs",
               "help": null,
@@ -262,28 +263,28 @@
                 {
                   "type": "Button",
                   "id": "new_session",
-                  "label": "Start new session",
+                  "label": "开始新会话",
                   "frozen": false
                 }
               ],
-              "help": "Throws the conversation in flight away and opens a fresh one.",
-              "disclosure": "Every other row stays where it is: the same AI source, the same model and key, the same Blank AI, the same Character and Instance Prompt. What goes is the conversation — the turns held here, and the history, tool results, and files the AI brain was holding for this fidget. The next wake is an opening turn rather than a follow-up."
+              "help": "丢弃进行中的对话，开启一段新的。",
+              "disclosure": "其他每一行都保持不变：相同的 AI 来源、相同的模型和密钥、相同的空白 AI、相同的角色和实例提示词。丢弃的是对话——这里保存的回合，以及 AI 大脑为这个小家伙保存的历史、工具结果和文件。下一次唤醒是开场回合，而不是续聊。"
             }
           ],
-          "comment": "Control whether the fidget improvises, and how often it starts a conversation on its own.",
-          "disclosure": "The fidget can run on static weights (no model calls) or with a Model API (the HTTP endpoint below, or an attached Harness). AI on with no Harness uses the HTTP endpoint. An attached Harness that answers becomes the \"AI brain\".",
+          "comment": "控制小家伙是否即兴发挥，以及它主动发起对话的频率。",
+          "disclosure": "小家伙可以靠静态权重运行（不调用模型），也可以使用 Model API（下面的 HTTP 端点，或已连接的 Harness）。开启 AI 且未连接 Harness 时使用 HTTP 端点。已连接且能应答的 Harness 会成为「AI 大脑」。",
           "status": null
         },
         {
-          "heading": "AI source",
+          "heading": "AI 来源",
           "serves": null,
           "rows": [
             {
               "type": "Popup",
               "id": "harness",
-              "label": "AI source",
+              "label": "AI 来源",
               "writes": "Harness",
-              "help": "Which \"AI brain\" answers for the fidget.",
+              "help": "由哪个「AI 大脑」为小家伙应答。",
               "options": [
                 "Model API",
                 "Harness · claude",
@@ -296,24 +297,25 @@
                 "Harness · opencode",
                 "Harness · pi",
                 "Harness · antigravity",
-                "Harness · Custom"
+                "Harness · muse",
+                "Harness · 自定义"
               ],
               "frozen": false,
               "batched": true,
-              "disclosure": "Model API: the HTTP endpoint below. Harness · {name}: starts that Harness and makes it the AI brain. Standalone CLIs (copilot, cursor-agent, goose, grok, hermes, opencode) require only their binary on PATH. antigravity requires Google's agy_acp_server on PATH. Registry adapters (claude, codex, pi) also require Node.js and npx. muse is built in and dials the local Muse gadget bridge. Harness · Custom: the command line below. The line below this row shows what is attached and whether it is signed in. Apply commits the pick.",
+              "disclosure": "Model API：下面的 HTTP 端点。Harness · {name}：启动该 Harness 并让它成为 AI 大脑。独立 CLI（copilot、cursor-agent、goose、grok、hermes、opencode）只需其二进制文件在 PATH 中。antigravity 需要 Google 的 agy_acp_server 在 PATH 中。注册表适配器（claude、codex、pi）还需要 Node.js 和 npx。muse 为内置，连接本地 Muse 小人桥。Harness · 自定义：下面的命令行。本行下方的一行会显示已连接什么、是否已登录。点「应用」确认选择。",
               "status": null
             },
             {
               "type": "InspectBlock",
               "id": "harness_state",
               "label": null,
-              "help": "Harness signs itself in - Fidget never asks for credentials.",
-              "disclosure": "Fidget holds no credential for the Harness. The Harness authenticates itself, and the login command this line may show is text: nothing here runs it for you. This line shows three states: not attached, attached but not signed in (with the login command), or attached and answering (with a session UUID).",
+              "help": "Harness 自行登录——Fidget 从不索要凭证。",
+              "disclosure": "Fidget 不保存 Harness 的任何凭证。Harness 自行认证，本行可能显示的登录命令只是文本：这里不会替你运行它。本行显示三种状态：未连接、已连接但未登录（附登录命令）、或已连接且能应答（附会话 UUID）。",
               "status": null
             }
           ],
-          "comment": "Choose which \"AI brain\" answers: Model API or an attached Harness.",
-          "disclosure": "Model API uses the HTTP endpoint below (base URL, model, and key). A Harness (claude, codex, copilot, cursor-agent, goose, grok, hermes, opencode, pi, antigravity, muse, or Custom) attaches a child process and makes it the AI brain, and the HTTP rows stop driving. Standalone binaries (copilot, cursor-agent, goose, grok, hermes, opencode) need only their CLI on PATH. antigravity needs Google's agy_acp_server on PATH. Registry adapters (claude, codex, pi) require Node.js and npx. muse is built in: it dials the local Muse gadget bridge (127.0.0.1:18766), with the side-chat session_id read from muse-bridge.json in the data folder. Apply is the one moment the attachment changes: Cancel restores both rows and leaves the running child alone.",
+          "comment": "选择由哪个「AI 大脑」应答：Model API 或已连接的 Harness。",
+          "disclosure": "Model API 使用下面的 HTTP 端点（基础 URL、模型和密钥）。Harness（claude, codex, copilot, cursor-agent, goose, grok, hermes, opencode, pi, antigravity, muse，或自定义）会连接一个子进程并让它成为 AI 大脑，HTTP 行随之停用。独立二进制文件（copilot、cursor-agent、goose、grok、hermes、opencode）只需其 CLI 在 PATH 中。antigravity 需要 Google 的 agy_acp_server 在 PATH 中。注册表适配器（claude、codex、pi）需要 Node.js 和 npx。muse 为内置：它连接本地 Muse 小人桥（127.0.0.1:18766），侧聊 session_id 从数据文件夹中的 muse-bridge.json 读取。只有点「应用」时连接才会改变：「取消」会恢复两行，并让运行中的子进程不受影响。",
           "status": null
         },
         {
@@ -323,10 +325,10 @@
             {
               "type": "TextField",
               "id": "harness_model",
-              "label": "Model",
+              "label": "模型",
               "placeholder": "",
               "writes": "DirectorModel",
-              "help": "Leave blank for the Harness's own default. The same setting as Model under Model / API.",
+              "help": "留空则使用 Harness 自己的默认值。与「模型 / API」下的「模型」是同一设置。",
               "frozen": false,
               "batched": true,
               "disclosure": null,
@@ -335,37 +337,37 @@
             {
               "type": "Checkbox",
               "id": "harness_memory",
-              "label": "Use harness memory",
+              "label": "使用 Harness 记忆",
               "writes": "HarnessMemory",
               "frozen": false,
               "batched": true,
-              "help": "Uses the Harness's own memory. Applies on the next attach.",
+              "help": "使用 Harness 自己的记忆。下次连接时生效。",
               "comment": null,
-              "disclosure": "Where a Harness has a switch, this wins over its own config. On: Fidget turns memory on (claude, codex, grok, cursor-agent, goose); copilot follows your GitHub setting and hermes is on already. Off: Fidget turns it off (claude, codex, grok, cursor-agent; copilot stops saving new memories but still reads old ones). hermes, and goose when its own config loads memory, cannot be turned off from here. opencode, pi and antigravity have no memory. codex, grok, cursor-agent and hermes share that memory with your other sessions, and claude does too when it attaches in a project folder. The Harness stores what it remembers, not Fidget.",
+              "disclosure": "当 Harness 有开关时，此设置优先于其自身配置。开启：Fidget 打开记忆（claude、codex、grok、cursor-agent、goose）；copilot 跟随你的 GitHub 设置，hermes 本来就开着。关闭：Fidget 关闭记忆（claude、codex、grok、cursor-agent；copilot 停止保存新记忆，但仍读取旧记忆）。hermes，以及自身配置会加载记忆时的 goose，无法从这里关闭。opencode、pi 和 antigravity 没有记忆。codex、grok、cursor-agent 和 hermes 的记忆与你的其他会话共享，claude 在项目文件夹中连接时也是如此。记忆由 Harness 存储，而非 Fidget。",
               "status": null
             },
             {
               "type": "Checkbox",
               "id": "pi_project_mcp",
-              "label": "Write .mcp.json in the working directory",
+              "label": "在工作目录写入 .mcp.json",
               "writes": "PiProjectMcp",
               "frozen": false,
               "batched": true,
               "help": null,
               "comment": null,
               "disclosure": null,
-              "status": "Apply creates /Users/buddy/Library/Application Support/fidget/.mcp.json, or updates only its Fidget entry. The entry names FIDGET_MCP_URL and FIDGET_MCP_TOKEN. The port and the token stay out of the file, and a later Apply leaves a correct file alone. Pi still needs pi-mcp-adapter, or the file does nothing."
+              "status": "「应用」会创建 /Users/buddy/Library/Application Support/fidget/.mcp.json，或只更新其中的 Fidget 条目。该条目引用 FIDGET_MCP_URL 和 FIDGET_MCP_TOKEN。端口和令牌不会写进文件，之后再点「应用」也不会动已正确的文件。Pi 仍需要 pi-mcp-adapter，否则该文件不起作用。"
             },
             {
               "type": "TextField",
               "id": "harness_command",
-              "label": "Custom command line",
+              "label": "自定义命令行",
               "placeholder": "opencode acp",
               "writes": "HarnessCommand",
               "help": null,
               "frozen": false,
               "batched": true,
-              "disclosure": "The command Fidget runs when Custom is picked above. Apply commits it and re-opens the attachment. Cancel restores the line.",
+              "disclosure": "当上方选择「自定义」时 Fidget 运行的命令。点「应用」确认并重新建立连接。「取消」恢复原行。",
               "status": null
             }
           ],
@@ -374,7 +376,7 @@
           "status": null
         },
         {
-          "heading": "Model / API",
+          "heading": "模型 / API",
           "serves": "model_api",
           "rows": [
             {
@@ -385,7 +387,7 @@
                   "type": "Popup",
                   "id": "director_base_url_pick",
                   "options": [
-                    "Custom",
+                    "自定义",
                     "Ollama (http://localhost:11434)",
                     "LM Studio (http://localhost:1234)",
                     "oMLX (http://localhost:8000)",
@@ -400,13 +402,13 @@
                   }
                 }
               ],
-              "help": "Fills in the field beside it. Any other OpenAI-compatible endpoint can be typed there.",
+              "help": "填入旁边字段。也可以在那里输入其他 OpenAI 兼容端点。",
               "disclosure": null
             },
             {
               "type": "TextField",
               "id": "director_base_url",
-              "label": "Base URL",
+              "label": "基础 URL",
               "placeholder": "https://api.openai.com",
               "writes": "DirectorBaseUrl",
               "help": null,
@@ -418,10 +420,10 @@
             {
               "type": "TextField",
               "id": "director_model",
-              "label": "Model",
+              "label": "模型",
               "placeholder": "",
               "writes": "DirectorModel",
-              "help": "Leave blank to leave the model unset on HTTP and on a Harness. A typed name is sent as the model.",
+              "help": "留空则 HTTP 和 Harness 都不设置模型。输入的名称会作为模型发送。",
               "frozen": false,
               "batched": true,
               "disclosure": null,
@@ -430,8 +432,8 @@
             {
               "type": "SecureField",
               "id": "director_api_key",
-              "label": "API key",
-              "placeholder": "Set: …4f2a",
+              "label": "API 密钥",
+              "placeholder": "已设置：…4f2a",
               "writes": "DirectorApiKey",
               "frozen": false,
               "status": null
@@ -443,7 +445,7 @@
                 {
                   "type": "Button",
                   "id": "clear_key",
-                  "label": "Clear key",
+                  "label": "清除密钥",
                   "frozen": false
                 }
               ],
@@ -457,17 +459,17 @@
                 {
                   "type": "Button",
                   "id": "director_apply",
-                  "label": "Apply",
+                  "label": "应用",
                   "frozen": false
                 },
                 {
                   "type": "Button",
                   "id": "director_cancel",
-                  "label": "Cancel",
+                  "label": "取消",
                   "frozen": false
                 }
               ],
-              "help": "Apply saves AI switches, wake interval, endpoint, AI source, and registration choice.",
+              "help": "「应用」会保存 AI 开关、唤醒间隔、端点、AI 来源和注册选择。",
               "disclosure": null
             }
           ],
@@ -476,7 +478,7 @@
           "status": null
         },
         {
-          "heading": "BYO - Point existing Harness at Fidget",
+          "heading": "BYO - 把已有 Harness 指向 Fidget",
           "serves": null,
           "rows": [
             {
@@ -484,7 +486,7 @@
               "id": "byo_harness",
               "label": "Harness",
               "writes": "ByoHarness",
-              "help": "Preview instructions for this Harness. Apply saves the choice; Cancel restores it.",
+              "help": "预览此 Harness 的说明。点「应用」保存选择；「取消」恢复。",
               "options": [
                 "claude",
                 "codex",
@@ -507,8 +509,8 @@
               "type": "InspectBlock",
               "id": "byo_snippet",
               "label": null,
-              "help": "Good for this app run only. Come back here and copy it again after a relaunch.",
-              "disclosure": "The port and the token are both new every launch, so a paste from yesterday stops connecting.",
+              "help": "仅对本次应用运行有效。重新启动后回到这里再次复制。",
+              "disclosure": "端口和令牌每次启动都是新的，所以昨天的粘贴内容会停止连接。",
               "status": null
             },
             {
@@ -518,7 +520,7 @@
                 {
                   "type": "Button",
                   "id": "byo_copy",
-                  "label": "Copy",
+                  "label": "复制",
                   "frozen": false
                 }
               ],
@@ -529,7 +531,7 @@
               "type": "InspectBlock",
               "id": "byo_token",
               "label": null,
-              "help": "Paste at Hermes auth prompt; no Bearer prefix; rotates each launch.",
+              "help": "粘贴到 Hermes 认证提示处；不要 Bearer 前缀；每次启动轮换。",
               "disclosure": null,
               "status": null
             },
@@ -540,7 +542,7 @@
                 {
                   "type": "Button",
                   "id": "byo_copy_token",
-                  "label": "Copy",
+                  "label": "复制",
                   "frozen": false
                 }
               ],
@@ -551,25 +553,25 @@
               "type": "InspectBlock",
               "id": "byo_steps",
               "label": null,
-              "help": "This token reaches Fidget and nothing else. The Harness signs itself in.",
+              "help": "此令牌只能到达 Fidget，别无其他。Harness 自行登录。",
               "disclosure": null,
               "status": null
             }
           ],
-          "comment": "For a Harness you start in your own terminal.",
-          "disclosure": "Registering Fidget as an MCP server there lets it move and emote the fidget on your screen. Nothing here changes which mind the Director uses.",
+          "comment": "适用于你在自己终端中启动的 Harness。",
+          "disclosure": "在那里把 Fidget 注册为 MCP 服务器，可让它移动你屏幕上的小家伙并让它做表情。这里的任何设置都不会改变导演使用哪个大脑。",
           "status": null
         },
         {
-          "heading": "Last user turn",
+          "heading": "上一轮用户输入",
           "serves": null,
           "rows": [
             {
               "type": "InspectBlock",
               "id": "payload",
               "label": null,
-              "help": "The last thing sent to the model.",
-              "disclosure": "This is the Character Prompt (opening turn) or the short follow-up (later wakes), inspectable so you can see exactly what context leaves your machine.",
+              "help": "最后发送给模型的内容。",
+              "disclosure": "这是角色提示词（开场回合）或简短的续聊内容（之后的唤醒），可供查看，让你确切知道哪些上下文离开了你的电脑。",
               "status": null
             }
           ],
@@ -580,42 +582,42 @@
       ]
     },
     {
-      "title": "Chat",
+      "title": "聊天",
       "sections": [
         {
-          "heading": "Appearance",
+          "heading": "外观",
           "serves": null,
           "rows": [
             {
               "type": "Popup",
               "id": "chat_ui",
-              "label": "UI Theme",
+              "label": "界面主题",
               "writes": "ChatUI",
-              "help": "Visual design for the chat surface.",
+              "help": "聊天界面的视觉设计。",
               "options": [
-                "Minimal",
-                "Terminal",
-                "Glass"
+                "简约",
+                "终端",
+                "玻璃"
               ],
               "frozen": false,
               "batched": false,
-              "disclosure": "The chat UI is the chat surface's visual design. The overlay, sprite, and speech bubble are unaffected.",
+              "disclosure": "聊天 UI 是聊天界面的视觉设计。覆盖层、角色形象和对话气泡不受影响。",
               "status": null
             },
             {
               "type": "Popup",
               "id": "chat_appearance",
-              "label": "Light/Dark Mode",
+              "label": "浅色/深色模式",
               "writes": "ChatAppearance",
-              "help": "Light or dark for the Chat surface. System follows this computer.",
+              "help": "聊天界面的浅色或深色。跟随系统则跟随这台电脑。",
               "options": [
-                "System",
-                "Light",
-                "Dark"
+                "跟随系统",
+                "浅色",
+                "深色"
               ],
               "frozen": false,
               "batched": false,
-              "disclosure": "The overlay and speech bubble are unchanged.",
+              "disclosure": "覆盖层和对话气泡不变。",
               "status": null
             }
           ],
@@ -626,55 +628,55 @@
       ]
     },
     {
-      "title": "Privacy",
+      "title": "隐私",
       "sections": [
         {
-          "heading": "What the fidget can see",
+          "heading": "小家伙能看到什么",
           "serves": null,
           "rows": [
             {
               "type": "Checkbox",
               "id": "consent_accessibility",
-              "label": "Accessibility",
+              "label": "辅助功能",
               "writes": "UseAccessibility",
               "frozen": false,
               "batched": false,
-              "help": "Reads the Dock's position.",
+              "help": "读取 Dock 的位置。",
               "comment": null,
-              "disclosure": "Accessibility permission lets fidget read the Dock's position and height, so the sprite never disappears behind it. Window bounds require no grant on macOS; the names of what is open have their own row.",
+              "disclosure": "辅助功能权限让小家伙读取 Dock 的位置和高度，这样角色形象永远不会消失在它后面。在 macOS 上，窗口边界不需要授权；已打开内容的名称有单独一行。",
               "status": null
             },
             {
               "type": "Checkbox",
               "id": "consent_screen_recording",
-              "label": "Window and application names",
+              "label": "窗口与应用名称",
               "writes": "UseWindowNames",
               "frozen": false,
               "batched": false,
-              "help": "Requires macOS Screen Recording.",
+              "help": "需要 macOS 屏幕录制权限。",
               "comment": null,
-              "disclosure": "macOS Screen Recording lets your fidget read window titles. Fidget does not capture the screen. One switch covers titles and application names alike, so with it off fidget knows where the windows are and not what they are; the sprite lands on them either way. With it on, list_windows, describe_screen and the readonly MCP resource report the owning application and the title.",
+              "disclosure": "macOS 屏幕录制权限让你的小家伙读取窗口标题。Fidget 不会捕获屏幕。一个开关同时覆盖标题和应用名称，所以关闭时小家伙知道窗口在哪里、但不知道它们是什么；无论开关如何，角色形象都会落在窗口上。开启后，list_windows、describe_screen 和只读 MCP 资源会报告所属应用和标题。",
               "status": null
             },
             {
               "type": "Checkbox",
               "id": "consent_input_monitoring",
-              "label": "Input Monitoring",
+              "label": "输入监控",
               "writes": "UseInputMonitoring",
               "frozen": false,
               "batched": false,
-              "help": "Reacts to the mouse at once, not a second late.",
+              "help": "立即响应鼠标，而不是慢一秒。",
               "comment": null,
-              "disclosure": "Without this grant fidget asks macOS where the cursor is on a timer, and while it sits still that timer runs once a second — so a poke, or the cursor arriving over the art, can take that long to land. With the grant, a listen-only event tap tells the fidget the moment the mouse moves or a button goes down, which is what the Linux build already gets without asking for anything. The tap's mask holds mouse events only: it cannot see the keyboard, and it modifies nothing it hears. Unchecked, the fidget goes back to the timer. macOS asks for the grant when you check the box, and the tap starts once the grant lands.",
+              "disclosure": "没有此授权时，小家伙靠定时器询问 macOS 光标在哪里；当它静止时，定时器每秒运行一次——所以戳一下，或光标移到美术图上，可能要等那么久才生效。有了授权，一个只监听的事件分接头会在鼠标移动或按钮按下的瞬间告诉小家伙，这正是 Linux 版本无需请求任何权限就已获得的。分接头的掩码只包含鼠标事件：它看不到键盘，也不会修改它听到的任何内容。取消勾选后，小家伙回到定时器方式。你勾选复选框时 macOS 会请求授权，授权生效后分接头启动。",
               "status": null
             }
           ],
-          "comment": "Checking a box asks macOS for the permission. macOS lists this app as Fidget, under Privacy & Security.",
+          "comment": "勾选复选框会向 macOS 请求权限。macOS 将此应用列为 Fidget，位于「隐私与安全性」下。",
           "disclosure": null,
           "status": null
         },
         {
-          "heading": "Excluded applications",
+          "heading": "排除的应用",
           "serves": null,
           "rows": [
             {
@@ -682,9 +684,9 @@
               "id": "excluded",
               "label": null,
               "writes": "ExcludedApplications",
-              "help": "One app name per line. Those windows stay out of MCP sensing.",
+              "help": "每行一个应用名称。这些窗口不会出现在 MCP 感知中。",
               "editable": true,
-              "disclosure": "Applications on this list never appear in MCP sensing tool results (window metadata). The fidget can still sit on their windows. Password fields are excluded everywhere, regardless of this list."
+              "disclosure": "此列表中的应用永不出现在 MCP 感知工具结果（窗口元数据）中。小家伙仍可坐在它们的窗口上。密码字段在任何地方都被排除，与此列表无关。"
             }
           ],
           "comment": null,
@@ -694,20 +696,20 @@
       ]
     },
     {
-      "title": "Caffeinate",
+      "title": "保持唤醒",
       "sections": [
         {
-          "heading": "Awake",
+          "heading": "唤醒选项",
           "serves": null,
           "rows": [
             {
               "type": "Checkbox",
               "id": "caffeinate_display",
-              "label": "Display",
+              "label": "显示器",
               "writes": "CaffeinateDisplay",
               "frozen": false,
               "batched": false,
-              "help": "Keeps the display from sleeping.",
+              "help": "让显示器不休眠。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -715,11 +717,11 @@
             {
               "type": "Checkbox",
               "id": "caffeinate_idle",
-              "label": "Idle",
+              "label": "空闲",
               "writes": "CaffeinateIdle",
               "frozen": false,
               "batched": false,
-              "help": "Keeps the Mac from sleeping when idle.",
+              "help": "让 Mac 空闲时不休眠。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -727,11 +729,11 @@
             {
               "type": "Checkbox",
               "id": "caffeinate_disk",
-              "label": "Disk",
+              "label": "磁盘",
               "writes": "CaffeinateDisk",
               "frozen": false,
               "batched": false,
-              "help": "Keeps the disk from sleeping when idle.",
+              "help": "让磁盘空闲时不休眠。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -739,11 +741,11 @@
             {
               "type": "Checkbox",
               "id": "caffeinate_system",
-              "label": "System",
+              "label": "系统",
               "writes": "CaffeinateSystem",
               "frozen": false,
               "batched": false,
-              "help": "Keeps the Mac from sleeping while on AC power.",
+              "help": "让 Mac 在使用交流电源时不休眠。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -751,33 +753,33 @@
             {
               "type": "InspectBlock",
               "id": "caffeinate_command",
-              "label": "Command",
+              "label": "命令",
               "help": null,
               "disclosure": null,
               "status": null
             }
           ],
-          "comment": "Fidget can keep your Mac from sleeping. Turn it on with the coffee cup in the Chat header, or with Caffeinate in the right-click or tray menu. The flags below go to the macOS caffeinate command and pick which kinds of sleep it blocks.",
+          "comment": "Fidget 可以让你的 Mac 不休眠。用聊天标题栏中的咖啡杯打开它，或用右键菜单或托盘菜单中的「保持唤醒」打开。下面的标志传给 macOS caffeinate 命令，决定它阻止哪些种类的休眠。",
           "disclosure": null,
           "status": null
         }
       ]
     },
     {
-      "title": "Development",
+      "title": "开发",
       "sections": [
         {
-          "heading": "Traces",
+          "heading": "跟踪",
           "serves": null,
           "rows": [
             {
               "type": "Checkbox",
               "id": "trace_frames",
-              "label": "Trace frames",
+              "label": "跟踪帧",
               "writes": "TraceFrames",
               "frozen": false,
               "batched": false,
-              "help": "Prints each frame.",
+              "help": "打印每一帧。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -785,11 +787,11 @@
             {
               "type": "Checkbox",
               "id": "trace_hittest",
-              "label": "Trace hit-test",
+              "label": "跟踪点击判定",
               "writes": "TraceHittest",
               "frozen": false,
               "batched": false,
-              "help": "Prints where each click went.",
+              "help": "打印每次点击落在哪里。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -797,11 +799,11 @@
             {
               "type": "Checkbox",
               "id": "trace_director",
-              "label": "Trace AI",
+              "label": "跟踪 AI",
               "writes": "TraceDirector",
               "frozen": false,
               "batched": false,
-              "help": "Prints each model call.",
+              "help": "打印每次模型调用。",
               "comment": null,
               "disclosure": null,
               "status": null
@@ -809,52 +811,52 @@
             {
               "type": "Checkbox",
               "id": "trace_engine",
-              "label": "Trace Engine",
+              "label": "跟踪引擎",
               "writes": "TraceEngine",
               "frozen": false,
               "batched": false,
-              "help": "Prints each change of Behavior or Animation.",
+              "help": "打印行为或动画的每次变化。",
               "comment": null,
               "disclosure": null,
               "status": null
             }
           ],
-          "comment": "Switches for development and testing.",
-          "disclosure": "Development switches print to stderr. Trace frames prints each frame the Engine produces. Trace hit-test prints where each click went (the sprite or click-through). Trace AI prints each model call with its context. Trace Engine prints each change of Behavior or Animation.",
+          "comment": "用于开发和测试的开关。",
+          "disclosure": "开发开关输出到 stderr。跟踪帧打印引擎产生的每一帧。跟踪点击判定打印每次点击落在哪里（角色形象或穿透点击）。跟踪 AI 打印每次模型调用及其上下文。跟踪引擎打印行为或动画的每次变化。",
           "status": null
         },
         {
-          "heading": "Blank AI",
+          "heading": "空白 AI",
           "serves": null,
           "rows": [
             {
               "type": "Checkbox",
               "id": "director_blank",
-              "label": "Blank AI",
+              "label": "空白 AI",
               "writes": "DirectorBlank",
               "frozen": false,
               "batched": false,
-              "help": "Built-in prompts emptied. An Instance Prompt still goes out.",
+              "help": "内置提示词已清空。实例提示词仍会发送。",
               "comment": null,
               "disclosure": null,
               "status": null
             }
           ],
-          "comment": "Also for development and testing. Off is the fidget as shipped.",
-          "disclosure": "Blank AI empties the built-in Personality Prompt and the app-level instructions (voice rules, behavior list, reply contract). An Instance Prompt you write still goes out, so a control run can iterate a prompt under Fidget's conditions. The Prompt tab shows those three layers; emptied ones say Empty. Without a contract the fidget says what comes back and plays no Behavior unless that Instance Prompt asks for one. Switching it opens a new session, so no session mixes the two prompts.",
+          "comment": "同样用于开发和测试。关闭即为出厂状态的小家伙。",
+          "disclosure": "空白 AI 会清空内置的性格提示词和应用级指令（语音规则、行为列表、回复契约）。你写的实例提示词仍会发送，所以对照运行可以在 Fidget 的条件下迭代提示词。提示词标签页显示这三层；被清空的会显示「空」。没有契约时，小家伙会说出返回的内容，且不播放任何行为，除非该实例提示词要求一个。切换它会开启新会话，所以没有会话会混用两种提示词。",
           "status": null
         },
         {
-          "heading": "HTTP limits",
+          "heading": "HTTP 限制",
           "serves": null,
           "rows": [
             {
               "type": "TextField",
               "id": "director_timeout_secs",
-              "label": "Timeout, in seconds",
+              "label": "超时（秒）",
               "placeholder": "30",
               "writes": "DirectorTimeoutSecs",
-              "help": "Model API hop. Expiry falls back to default behavior.",
+              "help": "Model API 这一跳。超时后回退到默认行为。",
               "frozen": false,
               "batched": false,
               "disclosure": null,
@@ -863,10 +865,10 @@
             {
               "type": "TextField",
               "id": "director_max_tokens",
-              "label": "Turn ceiling, in tokens",
+              "label": "回合上限（token）",
               "placeholder": "1024 (8192 once the host marks thinking)",
               "writes": "DirectorMaxTokens",
-              "help": "A runaway guard, not a reply length. HTTP endpoint only.",
+              "help": "失控保险，不是回复长度。仅 HTTP 端点。",
               "frozen": false,
               "batched": false,
               "disclosure": null,
@@ -880,7 +882,7 @@
                   "type": "Popup",
                   "id": "director_reasoning_effort_pick",
                   "options": [
-                    "Custom",
+                    "自定义",
                     "low",
                     "medium",
                     "high"
@@ -891,37 +893,37 @@
                   }
                 }
               ],
-              "help": "Fills in the field beside it. Any value the server takes can be typed there.",
+              "help": "填入旁边字段。也可以在那里输入服务器接受的任何值。",
               "disclosure": null
             },
             {
               "type": "TextField",
               "id": "director_reasoning_effort",
-              "label": "Reasoning effort",
+              "label": "推理强度",
               "placeholder": "",
               "writes": "DirectorReasoningEffort",
-              "help": "Leave blank to omit effort. A typed value is sent as written to the Completer in use.",
+              "help": "留空则省略强度。输入的值按原样发送给当前补全器。",
               "frozen": false,
               "batched": false,
               "disclosure": null,
               "status": null
             }
           ],
-          "comment": "Also for development and testing. Leave empty for the default.",
-          "disclosure": "Timeout is the Model API hop only: an HTTP request, then fallback to default behavior. Leave empty for 30 seconds (the default), remote or local. A Harness turn's timeout is the row under Harness attachment. Turn ceiling is the HTTP endpoint's alone, and it is a safeguard against a model that will not stop rather than a reply length: it does not vary by what woke the fidget or by where the server runs, and an endpoint seen to mark its thinking is given room to think instead. A Harness decides its own reply length. Reasoning effort is one value for the Completer in use. Leave it empty to leave effort unset: HTTP omits the field, and a Harness does not call session/set_config_option. The picker lists low, medium, and high. Other typed values are sent as written. On a Harness the value is set on thought_level, or on model_config if that is what the Harness lists.",
+          "comment": "同样用于开发和测试。留空使用默认值。",
+          "disclosure": "超时仅针对 Model API 这一跳：一次 HTTP 请求，然后回退到默认行为。留空使用 30 秒（默认值），无论远程还是本地。Harness 回合的超时是「Harness 连接」下的一行。回合上限仅针对 HTTP 端点，它是防止模型停不下来的保险，而不是回复长度：它不随唤醒小家伙的原因或服务器运行位置而变化，而被发现会标记思考的端点会获得思考空间。Harness 自己决定回复长度。推理强度是当前补全器的一个值。留空则不设置强度：HTTP 会省略该字段，Harness 不会调用 session/set_config_option。选择器列出 low、medium 和 high。其他输入值按原样发送。在 Harness 上，该值设置在 thought_level 上，或在 Harness 列出的 model_config 上。",
           "status": null
         },
         {
-          "heading": "Harness attachment",
+          "heading": "Harness 连接",
           "serves": null,
           "rows": [
             {
               "type": "TextField",
               "id": "harness_turn_timeout_secs",
-              "label": "Turn timeout, in seconds",
+              "label": "回合超时（秒）",
               "placeholder": "120",
               "writes": "HarnessTurnTimeoutSecs",
-              "help": "Harness session/prompt. Expiry cancels the turn.",
+              "help": "Harness session/prompt。超时取消回合。",
               "frozen": false,
               "batched": false,
               "disclosure": null,
@@ -930,10 +932,10 @@
             {
               "type": "TextField",
               "id": "harness_auth_retry_secs",
-              "label": "Auth retry, in seconds",
+              "label": "认证重试（秒）",
               "placeholder": "60",
               "writes": "HarnessAuthRetrySecs",
-              "help": "How long before retrying session/new.",
+              "help": "多久后重试 session/new。",
               "frozen": false,
               "batched": false,
               "disclosure": null,
@@ -942,10 +944,10 @@
             {
               "type": "TextField",
               "id": "mcp_bin",
-              "label": "MCP server binary",
-              "placeholder": "beside the app, or this app as its own MCP server",
+              "label": "MCP 服务器程序",
+              "placeholder": "应用旁边，或本应用作为自己的 MCP 服务器",
               "writes": "McpBin",
-              "help": "The stdio MCP server for the Harness.",
+              "help": "供 Harness 使用的 stdio MCP 服务器。",
               "frozen": false,
               "batched": false,
               "disclosure": null,
@@ -954,43 +956,43 @@
             {
               "type": "TextField",
               "id": "harness_cwd",
-              "label": "Working directory",
+              "label": "工作目录",
               "placeholder": "/Users/buddy/Library/Application Support/fidget",
               "writes": "HarnessCwd",
-              "help": "The directory the Harness treats as the project, and where it finds the MCP servers you configured for that project. Session file and Action Log stay in the data folder.",
+              "help": "Harness 视为项目的目录，也是它找到你为该项目配置的 MCP 服务器的地方。会话文件和操作日志留在数据文件夹中。",
               "frozen": false,
               "batched": false,
               "disclosure": null,
               "status": null
             }
           ],
-          "comment": "Also for development and testing. Leave empty for the default.",
-          "disclosure": "Turn timeout: how long a session/prompt may run before session/cancel, not counting the time it waits on you to answer an ask, and started over once you answer. Leave empty for 120 seconds (the default). Auth retry: how long a Harness that has not signed in is left alone before session/new is tried again. MCP server binary: the stdio MCP server handed to the Harness session. A path that is not a file falls back to the default (beside the app, or this app as its own MCP server). Working directory: the directory the Harness treats as the project, and where it finds the MCP servers you configured for that project. Session file and Action Log stay in the data folder.",
+          "comment": "同样用于开发和测试。留空使用默认值。",
+          "disclosure": "回合超时：session/prompt 在 session/cancel 前可运行多久，不计等待你回答询问的时间，你回答后重新计时。留空使用 120 秒（默认值）。认证重试：未登录的 Harness 在再次尝试 session/new 前被放着不管多久。MCP 服务器程序：交给 Harness 会话的 stdio MCP 服务器。不是文件的路径会回退到默认值（应用旁边，或本应用作为自己的 MCP 服务器）。工作目录：Harness 视为项目的目录，也是它找到你为该项目配置的 MCP 服务器的地方。会话文件和操作日志留在数据文件夹中。",
           "status": null
         },
         {
-          "heading": "Quick message",
+          "heading": "快捷消息",
           "serves": null,
           "rows": [
             {
               "type": "TextField",
               "id": "hover_delay_ms",
-              "label": "Hover delay, in milliseconds",
+              "label": "悬停延迟（毫秒）",
               "placeholder": "2500",
               "writes": "HoverDelayMs",
-              "help": "How long to rest on the Character before the quick message opens.",
+              "help": "在角色上停留多久后快捷消息打开。",
               "frozen": false,
               "batched": false,
               "disclosure": null,
               "status": null
             }
           ],
-          "comment": "Also for development and testing. Leave empty for the default.",
-          "disclosure": "Hover delay: how long the pointer rests on the Character before the quick message opens. Leave empty for 2500 milliseconds (the default). A change applies to the next hover.",
+          "comment": "同样用于开发和测试。留空使用默认值。",
+          "disclosure": "悬停延迟：指针在角色上停留多久后快捷消息打开。留空使用 2500 毫秒（默认值）。更改对下一次悬停生效。",
           "status": null
         },
         {
-          "heading": "Action Log",
+          "heading": "操作日志",
           "serves": null,
           "rows": [
             {
@@ -1000,7 +1002,7 @@
                 {
                   "type": "Button",
                   "id": "action_log_open",
-                  "label": "Open in editor",
+                  "label": "在编辑器中打开",
                   "frozen": false
                 }
               ],
@@ -1008,20 +1010,20 @@
               "disclosure": null
             }
           ],
-          "comment": "Also for development and testing. Opens the log of Harness actions.",
-          "disclosure": "The Action Log is one JSON line per Harness action. Open in editor hands the current file to the system editor. Rotated copies stay beside it.",
+          "comment": "同样用于开发和测试。打开 Harness 操作日志。",
+          "disclosure": "操作日志中每个 Harness 操作占一行 JSON。在编辑器中打开会把当前文件交给系统编辑器。轮换的副本留在它旁边。",
           "status": null
         }
       ]
     }
   ],
   "operations": {
+    "action_log_open": "open_action_log",
     "byo_copy": "copy_byo_snippet",
     "byo_copy_token": "copy_byo_token",
     "clear_key": "clear_key",
     "director_apply": "apply",
     "director_cancel": "cancel",
-    "action_log_open": "open_action_log",
     "new_session": "new_session",
     "spawn": "spawn"
   }

@@ -689,12 +689,12 @@ test("freezing clears a draft and thawing claims the caret", () => {
 
 test("the unavailable pill points at Chat instead of echoing its composer", () => {
   const off = { name: "bmo", configured: true, enabled: false };
-  assert.equal(quickMessagePrompt(off), "Connect an AI to talk to me");
-  assert.equal(quickMessagePrompt(null), "Connect an AI to talk to me");
+  assert.equal(quickMessagePrompt(off), "连接一个 AI 来和我聊天");
+  assert.equal(quickMessagePrompt(null), "连接一个 AI 来和我聊天");
   assert.equal(quickMessageConnects(off), true);
   assert.equal(quickMessageConnects(null), true);
   const login = { name: "bmo", configured: true, enabled: true, login: "claude /login" };
-  assert.equal(quickMessagePrompt(login), "Connect an AI to talk to me");
+  assert.equal(quickMessagePrompt(login), "连接一个 AI 来和我聊天");
   assert.equal(quickMessageConnects(login), true);
 
   const starting = {
@@ -704,7 +704,7 @@ test("the unavailable pill points at Chat instead of echoing its composer", () =
     harness_name: "hermes",
     harness: { name: "hermes", alive: false, initializing: true },
   };
-  assert.equal(quickMessagePrompt(starting), "Starting Hermes…");
+  assert.equal(quickMessagePrompt(starting), "正在启动 Hermes…");
   assert.equal(quickMessageConnects(starting), false, "a wait that ends on its own is not a link");
 
   const down = {
@@ -714,19 +714,19 @@ test("the unavailable pill points at Chat instead of echoing its composer", () =
     harness_name: "hermes",
     harness: { name: "hermes", alive: false, session: null },
   };
-  assert.equal(quickMessagePrompt(down), "Connect an AI to talk to me");
+  assert.equal(quickMessagePrompt(down), "连接一个 AI 来和我聊天");
   assert.equal(quickMessageConnects(down), true);
 
   const ready = { name: "bmo", configured: true, enabled: true };
-  assert.equal(quickMessagePrompt(ready), "talk to me");
+  assert.equal(quickMessagePrompt(ready), "和我聊聊");
   assert.equal(quickMessageConnects(ready), false);
   assert.equal(
-    quickMessageMirror("", "Connect an AI to talk to me", false),
-    "Connect an AI to talk to me\u200b",
+    quickMessageMirror("", "连接一个 AI 来和我聊天", false),
+    "连接一个 AI 来和我聊天\u200b",
     "the frozen pill reserves the sentence, or overflow clips it",
   );
-  assert.equal(quickMessageMirror("", "talk to me", true), "\u200b");
-  assert.equal(quickMessageMirror("hey", "talk to me", true), "hey\u200b");
+  assert.equal(quickMessageMirror("", "和我聊聊", true), "\u200b");
+  assert.equal(quickMessageMirror("hey", "和我聊聊", true), "hey\u200b");
 });
 
 function gateDouble() {
@@ -759,10 +759,10 @@ test("a draft does not hide the unavailable sentence when the pill freezes", () 
   applyQuickMessageGate(gate, { name: "bmo", configured: true, enabled: false });
 
   assert.equal(qm.text, "");
-  assert.equal(gate.field.placeholder, "Connect an AI to talk to me");
+  assert.equal(gate.field.placeholder, "连接一个 AI 来和我聊天");
   assert.equal(
     quickMessageMirror(qm.text, gate.field.placeholder, qm.available),
-    "Connect an AI to talk to me\u200b",
+    "连接一个 AI 来和我聊天\u200b",
     "leftover draft text would hide the sentence the placeholder is showing",
   );
 });
@@ -773,8 +773,8 @@ test("the gate disables the field and send from the same opening chat uses", () 
   assert.equal(frozen.machine.ready, false);
   assert.equal(frozen.field.disabled, true);
   assert.equal(frozen.send.disabled, true);
-  assert.equal(frozen.field.placeholder, "Connect an AI to talk to me");
-  assert.equal(frozen.field.labels["aria-label"], "Connect an AI to talk to me");
+  assert.equal(frozen.field.placeholder, "连接一个 AI 来和我聊天");
+  assert.equal(frozen.field.labels["aria-label"], "连接一个 AI 来和我聊天");
   assert.equal(frozen.link.hidden, false, "the hint carries a link that opens Chat");
   assert.equal(frozen.send.hidden, true, "Send leaves so the link is the pill's one control");
 
@@ -788,7 +788,7 @@ test("the gate disables the field and send from the same opening chat uses", () 
   });
   assert.equal(starting.field.disabled, true);
   assert.equal(starting.send.disabled, true);
-  assert.equal(starting.field.placeholder, "Starting Cursor…");
+  assert.equal(starting.field.placeholder, "正在启动 Cursor…");
   assert.equal(starting.link.hidden, true);
   assert.equal(starting.send.hidden, false);
 
@@ -797,8 +797,8 @@ test("the gate disables the field and send from the same opening chat uses", () 
   assert.equal(ready.machine.ready, true);
   assert.equal(ready.field.disabled, false);
   assert.equal(ready.send.disabled, false);
-  assert.equal(ready.field.placeholder, "talk to me");
-  assert.equal(ready.field.labels["aria-label"], "Quick message");
+  assert.equal(ready.field.placeholder, "和我聊聊");
+  assert.equal(ready.field.labels["aria-label"], "快捷消息");
   assert.equal(ready.link.hidden, true);
   assert.equal(ready.send.hidden, false);
 });
@@ -864,7 +864,7 @@ test("without a clickable link the pill still names the fix as text", () => {
   const gate = gateDouble();
   gate.link = null;
   applyQuickMessageGate(gate, { name: "bmo", configured: false, enabled: false });
-  assert.equal(gate.field.placeholder, "Connect an AI to talk to me");
+  assert.equal(gate.field.placeholder, "连接一个 AI 来和我聊天");
   assert.equal(gate.field.disabled, true);
   assert.equal(gate.send.hidden, false, "with no link to stand in, Send keeps its place");
 });

@@ -107,13 +107,13 @@ test(
 
     const thinking = (text, open, expanded) => ({
       kind: "thinking",
-      label: "Thinking",
+      label: "思考中",
       stamped: true,
       text,
       open,
       expanded,
     });
-    const you = { kind: "you", label: "You", stamped: true, text: "what are you standing on?", open: true, expanded: null };
+    const you = { kind: "you", label: "你", stamped: true, text: "what are you standing on?", open: true, expanded: null };
     const said = "Reading the roster\nChecking the desk";
 
     assert.deepEqual(report.streaming.map((row) => row.kind), ["you", "thinking", "them"]);

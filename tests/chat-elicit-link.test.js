@@ -81,7 +81,7 @@ function paint(settled = false) {
     if (${settled}) {
       handlers["chat-permission-settled"]({ payload: { request: "7", option: null } });
     } else {
-      buttons.find((b) => b.textContent === "Open").click();
+      buttons.find((b) => b.textContent === "打开").click();
     }
     await until(() => buttons.every((b) => b.disabled));
     const calls = window.__invoked.slice(before);
@@ -106,8 +106,8 @@ test("a sign-in link is drawn whole and Open opens it before answering yes", { s
   const report = await paint();
   assert.deepEqual(report.code, [URL_]);
   assert.deepEqual(report.buttons, [
-    ["Open", "open"],
-    ["Decline", "decline"],
+    ["打开", "open"],
+    ["拒绝", "decline"],
   ]);
   assert.equal(report.anchors, 0, "an <a href> would navigate the Chat webview");
   assert.deepEqual(report.calls, [

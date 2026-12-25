@@ -22,21 +22,21 @@ pub struct Launch {
 /// command line of the user's own. Keep the README Harness Support table in step.
 pub fn launch(value: Option<&str>) -> Option<Launch> {
     let value = value?.trim();
-    // The Muse adapter is built into this binary (`--muse-acp`, the same
-    // shape as `--mcp-stdio`), so the preset re-executes the app itself
-    // rather than naming a Harness the user installs. It then talks to the
-    // local Muse gadget bridge; see crates/muse-acp.
-    if value == "muse" {
-        let exe = std::env::current_exe()
-            .map(|path| path.to_string_lossy().into_owned())
-            .unwrap_or_else(|_| "fidget".to_string());
-        return Some(Launch {
-            name: "muse".to_string(),
-            argv: vec![exe, "--muse-acp".to_string()],
-        });
-    }
     let (name, argv): (&str, Vec<&str>) = match value {
         "" => return None,
+        // The Muse adapter is built into this binary (`--muse-acp`, the same
+        // shape as `--mcp-stdio`), so the preset re-executes the app itself
+        // rather than naming a Harness the user installs. It then talks to the
+        // local Muse gadget bridge; see crates/muse-acp.
+        "muse" => {
+            let exe = std::env::current_exe()
+                .map(|path| path.to_string_lossy().into_owned())
+                .unwrap_or_else(|_| "fidget".to_string());
+            return Some(Launch {
+                name: "muse".to_string(),
+                argv: vec![exe, "--muse-acp".to_string()],
+            });
+        }
         // `@latest` is load-bearing. npx serves the first cache it built, and
         // the adapter bundles the Claude Code it was built against. A pin
         // drifts the same way, slower. `claude update` hits a different install.
@@ -215,7 +215,7 @@ impl Launch {
                     .iter()
                     .any(|arg| arg.starts_with("--with-builtin"))
                 {
-                    MemorySwitch::Nothing("The launch line already sets --with-builtin")
+                    MemorySwitch::Nothing("启动行已设置 --with-builtin")
                 } else {
                     MemorySwitch::Args(&["--with-builtin", "developer,memory"])
                 }
@@ -229,7 +229,7 @@ impl Launch {
             },
             // copilot with the setting on, goose with it off, Harnesses with no
             // memory. The line names no Harness state, which Fidget cannot see.
-            _ => MemorySwitch::Nothing("Fidget has none for this setting on this Harness"),
+            _ => MemorySwitch::Nothing("Fidget 对此 Harness 的此设置没有开关"),
         }
     }
 
@@ -277,8 +277,7 @@ fn codex_fidget_config(
 /// codex-acp to report rather than being replaced by one that drops it.
 fn codex_memory_config(existing: Option<&str>, memory: bool) -> Result<String, String> {
     let unreadable = || {
-        "CODEX_CONFIG is not a JSON object with a `features` table; \
-         passed on as it is, so \"Use harness memory\" does not reach Codex"
+        "CODEX_CONFIG 不是带 `features` 表的 JSON 对象；已原样传入，所以「使用 Harness 记忆」无法到达 Codex"
             .to_string()
     };
     let mut config: Value = match existing {
@@ -335,13 +334,13 @@ impl MemorySwitch {
     /// a config body, because `CODEX_CONFIG` also carries the loopback wiring.
     pub(super) fn line(&self) -> String {
         match self {
-            Self::Env(key, value) => format!("Fidget passes {key}={value}"),
-            Self::Args(extra) => format!("Fidget passes {}", extra.join(" ")),
+            Self::Env(key, value) => format!("Fidget 传入 {key}={value}"),
+            Self::Args(extra) => format!("Fidget 传入 {}", extra.join(" ")),
             Self::CodexConfig { memories, .. } => {
-                format!("Fidget passes CODEX_CONFIG features.memories={memories}")
+                format!("Fidget 传入 CODEX_CONFIG features.memories={memories}")
             }
-            Self::Nothing(why) => format!("Fidget passes no switch. {why}"),
-            Self::Failed(why) => format!("Fidget passes no switch. {why}"),
+            Self::Nothing(why) => format!("Fidget 不传入开关。{why}"),
+            Self::Failed(why) => format!("Fidget 不传入开关。{why}"),
         }
     }
 }
@@ -477,7 +476,7 @@ impl fmt::Display for CwdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             CwdError::Relative(path) => {
-                write!(f, "relative path {} is not a project", path.display())
+                write!(f, "相对路径 {} 不是项目", path.display())
             }
         }
     }
@@ -512,9 +511,7 @@ pub(crate) fn sync_pi_project_mcp(source: Option<&str>, cwd_row: &str) -> Result
         return Ok(());
     }
     if crate::mcp_http::endpoint().is_none() {
-        return Err(
-            "Pi's project file was left alone: this launch has no MCP endpoint".to_string(),
-        );
+        return Err("Pi 的项目文件未被动过：本次启动没有 MCP 端点".to_string());
     }
     let cwd = target.cwd.map_err(|error| error.to_string())?;
     if cwd.as_path() == fidget_core::paths::data_dir() {
@@ -628,7 +625,7 @@ impl LaunchFailure {
         };
         if let Some(check) = &self.node_check {
             sentence.push_str(&format!(
-                " `npx` runs on Node.js: run `{check}` in a terminal to check that it starts."
+                " `npx` 运行在 Node.js 上：在终端运行 `{check}` 检查它能否启动。"
             ));
         }
         sentence
@@ -651,7 +648,7 @@ pub(crate) fn install_page(command: &str) -> Option<(&'static str, &'static str)
         // Google publishes the archive through the ACP registry only. This
         // page is where it names the registry and the sign-in.
         "agy_acp_server.par" | "agy_acp_server.exe" => (
-            "the Antigravity ACP server",
+            "Antigravity ACP 服务器",
             "https://antigravity.google/docs/ide/extensions",
         ),
         _ => return None,
@@ -682,7 +679,7 @@ pub(super) fn login_command(name: &str, handshake: &Handshake) -> String {
 pub(crate) fn login_hint(name: &str) -> String {
     named_login(name)
         .map(str::to_string)
-        .unwrap_or_else(|| format!("{name} (run it once in a terminal and sign in)"))
+        .unwrap_or_else(|| format!("{name}（在终端运行一次并登录）"))
 }
 
 fn named_login(name: &str) -> Option<&'static str> {
@@ -703,10 +700,10 @@ fn named_login(name: &str) -> Option<&'static str> {
         "pi" => "npx -y pi-acp@latest --terminal-login",
         // The server has no login command. Its Google methods open the
         // browser themselves on `authenticate`, so Chat's buttons are the way in.
-        "antigravity" => "Log in with Google from Chat",
+        "antigravity" => "从聊天中使用 Google 登录",
         // No login: the adapter dials the local Muse gadget bridge. The
         // line names the two things that can actually be missing.
-        "muse" => "Start the Muse gadget bridge (127.0.0.1:18766), then check muse-bridge.json in the data folder",
+        "muse" => "启动 Muse 小人桥（127.0.0.1:18766），然后检查数据文件夹中的 muse-bridge.json",
         _ => return None,
     })
 }
@@ -795,14 +792,14 @@ pub(super) fn exited(
         .unwrap_or_default();
     LaunchFailure {
         command: Some(launch.line()),
-        reason: format!("exited before initialize{status}"),
+        reason: format!("在 initialize 前退出{status}"),
         output,
         node_check: (launch.argv[0] == "npx").then(|| "node --version".to_string()),
     }
 }
 
 pub(super) fn not_authenticated(command: &str) -> String {
-    format!("harness not authenticated: run `{command}`")
+    format!("Harness 未认证：运行 `{command}`")
 }
 
 /// A Harness is the user's to install and never ours to ship, so
@@ -810,9 +807,9 @@ pub(super) fn not_authenticated(command: &str) -> String {
 /// `not_authenticated` and for the same reason.
 pub(super) fn not_installed(command: &str) -> String {
     let install_hint = install_page(command)
-        .map(|(product, url)| format!(" Install {product} from {url}."))
+        .map(|(product, url)| format!(" 从 {url} 安装 {product}。"))
         .unwrap_or_default();
-    format!("`{command}` is not installed; Fidget does not bundle a Harness.{install_hint}")
+    format!("`{command}` 未安装；Fidget 不捆绑 Harness。{install_hint}")
 }
 
 #[cfg(test)]

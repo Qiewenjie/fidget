@@ -44,13 +44,13 @@ fn the_probe_attaches_with_harness_memory_off() {
     reset_probe_settings(session.data.as_path(), true);
     assert_eq!(
         session.memory_line(),
-        "setting on, Fidget passes no switch. Fidget has none for this setting on this Harness"
+        "setting on, Fidget 不传入开关。Fidget 对此 Harness 的此设置没有开关"
     );
 
     reset_probe_settings(session.data.as_path(), false);
     assert_eq!(
         session.memory_line(),
-        "setting off, Fidget passes no switch. Fidget has none for this setting on this Harness"
+        "setting off, Fidget 不传入开关。Fidget 对此 Harness 的此设置没有开关"
     );
     // The file written above still says off, so the turn runs that path.
     assert_eq!(probe(&session, None), 0);
@@ -70,7 +70,7 @@ fn the_probes_apply_step_keeps_harness_memory_off() {
         assert_eq!(probe(&session, Some(&then)), 0);
         assert_eq!(
             session.memory_line(),
-            "setting off, Fidget passes no switch. Fidget has none for this setting on this Harness"
+            "setting off, Fidget 不传入开关。Fidget 对此 Harness 的此设置没有开关"
         );
         session.shutdown();
         crate::dev_flags::seed(&crate::settings::Settings::default());

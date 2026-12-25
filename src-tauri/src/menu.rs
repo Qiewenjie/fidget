@@ -134,7 +134,7 @@ const POSSESSION_ID: &str = "possession";
 
 /// The row while this Instance is possessed. One string, so a later
 /// label is one edit. "Release" already means letting go of a Grab.
-const POSSESSED_LABEL: &str = "Release Possession";
+const POSSESSED_LABEL: &str = "解除附身";
 
 const HIDE_ID: &str = "hide";
 
@@ -177,7 +177,7 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
 
     entries.push(MenuEntry::Item {
         id: CHAT_ID.to_string(),
-        label: "Chat…".to_string(),
+        label: "聊天…".to_string(),
         enabled: true,
     });
     actions.insert(CHAT_ID.to_string(), MenuAction::Summon);
@@ -201,7 +201,7 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
             .collect();
 
         entries.push(MenuEntry::Submenu {
-            label: "Character".to_string(),
+            label: "角色".to_string(),
             items,
         });
     }
@@ -221,12 +221,12 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
             .collect();
         items.push(MenuEntry::Item {
             id: SPAWN_ID.to_string(),
-            label: "New…".to_string(),
+            label: "新建…".to_string(),
             enabled: true,
         });
         actions.insert(SPAWN_ID.to_string(), MenuAction::SpawnInstance);
         entries.push(MenuEntry::Submenu {
-            label: "Instances".to_string(),
+            label: "实例".to_string(),
             items,
         });
     }
@@ -234,7 +234,7 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
     // The same Caffeinate the Chat button toggles.
     entries.push(MenuEntry::Check {
         id: CAFFEINATE_ID.to_string(),
-        label: "Caffeinate".to_string(),
+        label: "保持唤醒".to_string(),
         enabled: snapshot.caffeinate.enabled,
         checked: snapshot.caffeinate.on,
     });
@@ -242,7 +242,7 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
 
     entries.push(MenuEntry::Check {
         id: DND_ID.to_string(),
-        label: "Do Not Disturb".to_string(),
+        label: "勿扰模式".to_string(),
         enabled: true,
         checked: snapshot.do_not_disturb,
     });
@@ -255,7 +255,7 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
         label: if snapshot.possessed {
             POSSESSED_LABEL.to_string()
         } else {
-            "Possess".to_string()
+            "附身".to_string()
         },
         enabled: true,
     });
@@ -266,9 +266,9 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
     entries.push(MenuEntry::Item {
         id: HIDE_ID.to_string(),
         label: if snapshot.hidden {
-            "Come back".to_string()
+            "回来".to_string()
         } else {
-            "Go away".to_string()
+            "躲起来".to_string()
         },
         enabled: true,
     });
@@ -278,7 +278,7 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
     if snapshot.surface == MenuSurface::Tray {
         entries.push(MenuEntry::Item {
             id: BRING_ID.to_string(),
-            label: "Bring to this display".to_string(),
+            label: "移到此显示器".to_string(),
             enabled: true,
         });
         actions.insert(BRING_ID.to_string(), MenuAction::BringToThisDisplay);
@@ -286,7 +286,7 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
 
     entries.push(MenuEntry::Item {
         id: SETTINGS_ID.to_string(),
-        label: "Settings…".to_string(),
+        label: "设置…".to_string(),
         enabled: true,
     });
     actions.insert(SETTINGS_ID.to_string(), MenuAction::OpenSettings);
@@ -296,7 +296,7 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
 
     entries.push(MenuEntry::Item {
         id: QUIT_ID.to_string(),
-        label: "Quit".to_string(),
+        label: "退出".to_string(),
         enabled: true,
     });
     actions.insert(QUIT_ID.to_string(), MenuAction::Quit);
@@ -509,21 +509,21 @@ mod tests {
         let installed = names(&["bmo"]);
         let sprite = describe(snapshot(&installed, "bmo", false));
         let expected = vec![
-            ("Chat…".to_string(), Some(true)),
-            ("Character".to_string(), None),
-            ("Instances".to_string(), None),
-            ("Caffeinate".to_string(), Some(true)),
-            ("Do Not Disturb".to_string(), Some(true)),
-            ("Possess".to_string(), Some(true)),
-            ("Go away".to_string(), Some(true)),
-            ("Settings…".to_string(), Some(true)),
-            ("Quit".to_string(), Some(true)),
+            ("聊天…".to_string(), Some(true)),
+            ("角色".to_string(), None),
+            ("实例".to_string(), None),
+            ("保持唤醒".to_string(), Some(true)),
+            ("勿扰模式".to_string(), Some(true)),
+            ("附身".to_string(), Some(true)),
+            ("躲起来".to_string(), Some(true)),
+            ("设置…".to_string(), Some(true)),
+            ("退出".to_string(), Some(true)),
         ];
         assert_eq!(top_rows(&sprite), expected);
         let mut tray_snap = snapshot(&installed, "bmo", false);
         tray_snap.surface = MenuSurface::Tray;
         let mut tray_rows = expected.clone();
-        tray_rows.insert(7, ("Bring to this display".to_string(), Some(true)));
+        tray_rows.insert(7, ("移到此显示器".to_string(), Some(true)));
         let tray = describe(tray_snap);
         assert_eq!(top_rows(&tray), tray_rows);
         assert_eq!(
@@ -535,7 +535,7 @@ mod tests {
 
     fn instance_items(description: &MenuDescription) -> Option<&Vec<MenuEntry>> {
         description.entries.iter().find_map(|entry| match entry {
-            MenuEntry::Submenu { label, items } if label == "Instances" => Some(items),
+            MenuEntry::Submenu { label, items } if label == "实例" => Some(items),
             _ => None,
         })
     }
@@ -553,7 +553,7 @@ mod tests {
 
     fn character_items(description: &MenuDescription) -> Option<&Vec<MenuEntry>> {
         description.entries.iter().find_map(|entry| match entry {
-            MenuEntry::Submenu { label, items } if label == "Character" => Some(items),
+            MenuEntry::Submenu { label, items } if label == "角色" => Some(items),
             _ => None,
         })
     }
@@ -566,7 +566,7 @@ mod tests {
             entry_with_id(&description, "chat"),
             Some(&MenuEntry::Item {
                 id: "chat".to_string(),
-                label: "Chat…".to_string(),
+                label: "聊天…".to_string(),
                 enabled: true,
             }),
             "Chat is present and enabled"
@@ -634,7 +634,7 @@ mod tests {
             entry_with_id(&before, "possession"),
             Some(&MenuEntry::Item {
                 id: "possession".to_string(),
-                label: "Possess".to_string(),
+                label: "附身".to_string(),
                 enabled: true,
             })
         );
@@ -650,7 +650,7 @@ mod tests {
             entry_with_id(&during, "possession"),
             Some(&MenuEntry::Item {
                 id: "possession".to_string(),
-                label: "Release Possession".to_string(),
+                label: "解除附身".to_string(),
                 enabled: true,
             })
         );
@@ -671,7 +671,7 @@ mod tests {
             entry_with_id(&off, "dnd"),
             Some(&MenuEntry::Check {
                 id: "dnd".to_string(),
-                label: "Do Not Disturb".to_string(),
+                label: "勿扰模式".to_string(),
                 enabled: true,
                 checked: false,
             })
@@ -692,7 +692,7 @@ mod tests {
             entry_with_id(&description, "caffeinate"),
             Some(&MenuEntry::Check {
                 id: "caffeinate".to_string(),
-                label: "Caffeinate".to_string(),
+                label: "保持唤醒".to_string(),
                 enabled: true,
                 checked: false,
             })
@@ -740,7 +740,7 @@ mod tests {
             entry_with_id(&description, "quit"),
             Some(&MenuEntry::Item {
                 id: "quit".to_string(),
-                label: "Quit".to_string(),
+                label: "退出".to_string(),
                 enabled: true,
             })
         );
@@ -781,7 +781,7 @@ mod tests {
         snap.instances = &one;
         let after = describe(snap);
 
-        assert_eq!(instance_labels(&after), ["trump", "New…"]);
+        assert_eq!(instance_labels(&after), ["trump", "新建…"]);
         assert_eq!(
             after.actions.get(QUIT_ID),
             Some(&MenuAction::Quit),
@@ -871,7 +871,7 @@ mod tests {
             entry_with_id(&description, "hide"),
             Some(&MenuEntry::Item {
                 id: "hide".to_string(),
-                label: "Come back".to_string(),
+                label: "回来".to_string(),
                 enabled: true,
             })
         );
@@ -894,15 +894,15 @@ mod tests {
         snap.instances = &one;
         let after = describe(snap);
 
-        assert_eq!(instance_labels(&before), ["Nim", "BMO", "New…"]);
-        assert_eq!(instance_labels(&after), ["Nim", "New…"]);
+        assert_eq!(instance_labels(&before), ["Nim", "BMO", "新建…"]);
+        assert_eq!(instance_labels(&after), ["Nim", "新建…"]);
 
         let mut last = Some(before);
         let pushed = replace_if_changed(&mut last, after);
         assert!(pushed.is_some(), "a dismissed Instance is a different menu");
         assert_eq!(
             instance_labels(pushed.as_ref().expect("pushed")),
-            ["Nim", "New…"]
+            ["Nim", "新建…"]
         );
     }
 

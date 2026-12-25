@@ -53,16 +53,16 @@ pub enum ChatAppearance {
 impl ChatAppearance {
     pub fn title(self) -> &'static str {
         match self {
-            Self::System => "System",
-            Self::Light => "Light",
-            Self::Dark => "Dark",
+            Self::System => "跟随系统",
+            Self::Light => "浅色",
+            Self::Dark => "深色",
         }
     }
 
     pub fn from_title(title: &str) -> Self {
         match title.trim().to_ascii_lowercase().as_str() {
-            "light" => Self::Light,
-            "dark" => Self::Dark,
+            "light" | "浅色" => Self::Light,
+            "dark" | "深色" => Self::Dark,
             _ => Self::System,
         }
     }

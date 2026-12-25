@@ -67,23 +67,23 @@ test("import and remove run straight through native commands and say to restart"
   });
   try {
     await settle();
-    assert.match(ui.warning.textContent, /Only import ones from people you trust/);
-    assert.equal(ui.intro.textContent, "Add a Character from a ZIP file or folder.");
-    assert.equal(ui.importButton.textContent, "Import from zip");
-    assert.equal(ui.folderButton.textContent, "Import from folder");
+    assert.match(ui.warning.textContent, /只导入你信任的人提供的角色/);
+    assert.equal(ui.intro.textContent, "从 ZIP 文件或文件夹添加角色。");
+    assert.equal(ui.importButton.textContent, "从 ZIP 导入");
+    assert.equal(ui.folderButton.textContent, "从文件夹导入");
     assert.equal(ui.warning.className, "set-notice set-caution");
-    assert.equal(ui.list.children[0].textContent, "No imported Characters yet.");
+    assert.equal(ui.list.children[0].textContent, "还没有导入的角色。");
 
     await ui.importButton.click();
-    assert.equal(ui.status.textContent, "Dosidicus Squid installed. Restart Fidget to use it.");
+    assert.equal(ui.status.textContent, "Dosidicus Squid 已安装。重启 Fidget 后即可使用。");
     assert.equal(ui.list.children.length, 1);
     const [label, removeButton] = ui.list.children[0].children;
     assert.equal(label.textContent, "Dosidicus Squid");
     assert.equal(removeButton.disabled, false);
 
     await removeButton.click();
-    assert.equal(ui.status.textContent, "Fidget's copy of Dosidicus Squid removed. Restart Fidget to update the Character menu.");
-    assert.equal(ui.list.children[0].textContent, "No imported Characters yet.");
+    assert.equal(ui.status.textContent, "已移除 Fidget 中的 Dosidicus Squid 副本。重启 Fidget 后角色菜单会更新。");
+    assert.equal(ui.list.children[0].textContent, "还没有导入的角色。");
     assert.deepEqual(calls.map(([name]) => name), [
       "character_import_list",
       "character_import_zip",
@@ -111,7 +111,7 @@ test("import from folder runs its own native command and says to restart", async
   try {
     await settle();
     await ui.folderButton.click();
-    assert.equal(ui.status.textContent, "Dosidicus Squid installed. Restart Fidget to use it.");
+    assert.equal(ui.status.textContent, "Dosidicus Squid 已安装。重启 Fidget 后即可使用。");
     assert.equal(ui.list.children[0].children[0].textContent, "Dosidicus Squid");
     assert.equal(ui.importButton.disabled, false);
     assert.equal(ui.folderButton.disabled, false);
@@ -134,7 +134,7 @@ test("selected or running Characters cannot be removed from Character Imports", 
     await settle();
     const removeButton = ui.list.children[0].children[1];
     assert.equal(removeButton.disabled, true);
-    assert.match(removeButton.title, /Selected or running/);
+    assert.match(removeButton.title, /已选中或正在运行/);
     assert.deepEqual(calls, ["character_import_list"]);
   } finally {
     ui.restore();
@@ -149,7 +149,7 @@ test("invalid packages present the actual error and do not show a restart prompt
   try {
     await settle();
     await ui.importButton.click();
-    assert.equal(ui.status.textContent, "Character Imports: Character package is invalid: missing frame idle-0.png");
+    assert.equal(ui.status.textContent, "导入角色：Character package is invalid: missing frame idle-0.png");
     assert.doesNotMatch(ui.status.textContent, /Restart/);
     assert.equal(ui.importButton.disabled, false);
   } finally {

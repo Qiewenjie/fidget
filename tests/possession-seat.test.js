@@ -385,7 +385,7 @@ test(
   async () => {
     const result = await drive();
     assert.ok(result.releaseBox, "an active card has a release button");
-    assert.equal(result.releaseText, "Release Possession (Esc)");
+    assert.equal(result.releaseText, "结束接管 (Esc)");
     assert.equal(result.releaseHits, true, "the button takes the pointer");
     const [bx, by, bw, bh] = result.releaseBox;
     const row = result.seatedReported.find(

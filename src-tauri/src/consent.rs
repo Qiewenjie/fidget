@@ -74,41 +74,39 @@ pub trait Probe: Send + Sync {
 pub const CAPABILITIES: &[Capability] = &[
     Capability {
         id: CapabilityId::Accessibility,
-        title: "Accessibility",
-        buys: "Exact Dock geometry, so the sprite does not walk into the Dock.",
-        costs: "macOS Accessibility. The fidget reads the Dock's bounds; it does not control your computer.",
+        title: "辅助功能",
+        buys: "精确的 Dock 几何位置，这样角色形象不会走进 Dock。",
+        costs: "macOS 辅助功能。小家伙读取 Dock 的边界；它不会控制你的电脑。",
     },
     Capability {
         id: CapabilityId::WindowNames,
-        title: "Window and application names",
-        buys: "Window titles, and which application each window belongs to.",
-        costs: "macOS Screen Recording. The fidget reads the names of what is open; it does not capture the screen.",
+        title: "窗口与应用名称",
+        buys: "窗口标题，以及每个窗口所属的应用。",
+        costs: "macOS 屏幕录制。小家伙读取已打开内容的名称；它不会捕获屏幕。",
     },
     Capability {
         id: CapabilityId::InputMonitoring,
-        title: "Input Monitoring",
-        buys: "The fidget notices the mouse the moment it moves, instead of up to a second later while it sits idle.",
-        costs: "macOS Input Monitoring. The fidget listens for mouse movement and clicks — that a mouse moved, never what you type.",
+        title: "输入监控",
+        buys: "小家伙在鼠标移动的瞬间就能察觉，而不是在它静止时最多晚一秒。",
+        costs: "macOS 输入监控。小家伙监听鼠标移动和点击——只知道鼠标动了，永不监听你输入的内容。",
     },
 ];
 
 #[cfg(target_os = "windows")]
-pub const CAPABILITIES: &[Capability] = &[
-    Capability {
-        id: CapabilityId::WindowNames,
-        title: "Window and Application Names",
-        buys: "Other applications' window titles, and which application each window belongs to.",
-        costs: "No system permission required. The fidget reads titles via GetWindowText and application names from the running process.",
-    },
-];
+pub const CAPABILITIES: &[Capability] = &[Capability {
+    id: CapabilityId::WindowNames,
+    title: "窗口与应用名称",
+    buys: "其他应用的窗口标题，以及每个窗口所属的应用。",
+    costs: "不需要系统权限。小家伙通过 GetWindowText 读取标题，并从运行中的进程读取应用名称。",
+}];
 
 #[cfg(target_os = "linux")]
 pub const CAPABILITIES: &[Capability] = &[
     Capability {
         id: CapabilityId::WindowNames,
-        title: "Window and application names",
-        buys: "Wayland window titles, and which application each window belongs to.",
-        costs: "xdg-desktop-portal ScreenCast. Your desktop prompts when you enable this; accepting shows the consent was granted. Off does not revoke the portal session while the app runs.",
+        title: "窗口与应用名称",
+        buys: "Wayland 窗口标题，以及每个窗口所属的应用。",
+        costs: "xdg-desktop-portal ScreenCast。启用时你的桌面会弹出提示；接受即表示已授予同意。关闭不会在应用运行期间撤销门户会话。",
     },
 ];
 
@@ -478,7 +476,7 @@ pub fn enable(id: CapabilityId, probe: &dyn Probe) {
 /// An unsigned `cargo run` is listed as whoever launched it, not "fidget".
 #[cfg(target_os = "macos")]
 pub fn listed_under_hint(name: &str) -> String {
-    format!("macOS lists this app as {name}, under Privacy & Security.")
+    format!("macOS 将此应用列为 {name}，位于「隐私与安全性」下。")
 }
 
 /// The pane copy. The listed name is live: a `cargo run` from Cursor is
@@ -486,7 +484,7 @@ pub fn listed_under_hint(name: &str) -> String {
 #[cfg(target_os = "macos")]
 pub fn pane_intro(listed_as: &str) -> String {
     format!(
-        "Checking a box asks macOS for the permission. {}",
+        "勾选复选框会向 macOS 请求权限。{}",
         listed_under_hint(listed_as)
     )
 }
@@ -495,14 +493,13 @@ pub fn pane_intro(listed_as: &str) -> String {
 /// macOS-specific vocabulary.
 #[cfg(target_os = "linux")]
 pub fn linux_pane_intro() -> String {
-    "Checking a box prompts via xdg-desktop-portal. Window positions are already readable without a grant."
-        .to_string()
+    "勾选复选框会通过 xdg-desktop-portal 弹出提示。窗口位置无需授权即可读取。".to_string()
 }
 
 /// Windows pane intro. Its one row needs no system permission.
 #[cfg(target_os = "windows")]
 pub fn windows_pane_intro() -> String {
-    "Window and Application Names requires no system permission.".to_string()
+    "窗口与应用名称不需要系统权限。".to_string()
 }
 
 /// The name the OS privacy list shows. Packaged builds are this app;
@@ -592,7 +589,7 @@ mod tests {
         {
             assert_eq!(rows.len(), 1);
             assert_eq!(rows[0].id, CapabilityId::WindowNames);
-            assert_eq!(rows[0].title, "Window and application names");
+            assert_eq!(rows[0].title, "窗口与应用名称");
             assert!(
                 rows[0].buys.contains("Wayland") || rows[0].buys.contains("title"),
                 "ScreenCast has to say what Wayland titles buy, got {:?}",
@@ -610,14 +607,14 @@ mod tests {
         {
             assert_eq!(rows.len(), 1);
             assert_eq!(rows[0].id, CapabilityId::WindowNames);
-            assert_eq!(rows[0].title, "Window and Application Names");
+            assert_eq!(rows[0].title, "窗口与应用名称");
             assert!(
                 rows[0].buys.contains("title") && rows[0].buys.contains("application"),
                 "WindowNames has to say titles and applications are what it buys, got {:?}",
                 rows[0].buys
             );
             assert!(
-                rows[0].costs.contains("No system permission required"),
+                rows[0].costs.contains("不需要系统权限"),
                 "WindowNames has to say no system permission required, got {:?}",
                 rows[0].costs
             );
@@ -629,14 +626,14 @@ mod tests {
             assert_eq!(rows.len(), 3);
 
             assert_eq!(rows[0].id, CapabilityId::Accessibility);
-            assert_eq!(rows[0].title, "Accessibility");
+            assert_eq!(rows[0].title, "辅助功能");
             assert!(
                 rows[0].buys.contains("Dock"),
                 "Accessibility has to say what the Dock grant buys, got {:?}",
                 rows[0].buys
             );
             assert!(
-                rows[0].costs.contains("Accessibility"),
+                rows[0].costs.contains("辅助功能"),
                 "Accessibility has to name the macOS grant, got {:?}",
                 rows[0].costs
             );
@@ -647,27 +644,27 @@ mod tests {
                 serde_json::to_value(&rows[1]).expect("the consent row serializes"),
                 serde_json::json!({
                     "id": "WindowNames",
-                    "title": "Window and application names",
-                    "buys": "Window titles, and which application each window belongs to.",
-                    "costs": "macOS Screen Recording. The fidget reads the names of what is open; it does not capture the screen.",
+                    "title": "窗口与应用名称",
+                    "buys": "窗口标题，以及每个窗口所属的应用。",
+                    "costs": "macOS 屏幕录制。小家伙读取已打开内容的名称；它不会捕获屏幕。",
                     "wanted": false,
                 })
             );
 
             assert_eq!(rows[2].id, CapabilityId::InputMonitoring);
-            assert_eq!(rows[2].title, "Input Monitoring");
+            assert_eq!(rows[2].title, "输入监控");
             assert!(
                 rows[2].buys.contains("mouse"),
                 "Input Monitoring has to say hearing the mouse is what it buys, got {:?}",
                 rows[2].buys
             );
             assert!(
-                rows[2].costs.contains("Input Monitoring"),
+                rows[2].costs.contains("输入监控"),
                 "Input Monitoring has to name the macOS grant, got {:?}",
                 rows[2].costs
             );
             assert!(
-                rows[2].costs.contains("never what you type"),
+                rows[2].costs.contains("永不监听你输入的内容"),
                 "the row has to say the tap is mouse-only, got {:?}",
                 rows[2].costs
             );
@@ -716,7 +713,7 @@ mod tests {
             "the user has to see the TCC row name, got {hint:?}"
         );
         assert!(
-            hint.contains("Privacy & Security"),
+            hint.contains("隐私与安全性"),
             "the hint has to say where to look, got {hint:?}"
         );
         assert!(!listed_under_hint("Terminal").contains("Cursor"));
@@ -760,7 +757,7 @@ mod tests {
     fn macos_pane_intro_wraps_the_listed_name_in_the_pane_copy() {
         assert_eq!(
             pane_intro("Terminal"),
-            "Checking a box asks macOS for the permission. macOS lists this app as Terminal, under Privacy & Security."
+            "勾选复选框会向 macOS 请求权限。macOS 将此应用列为 Terminal，位于「隐私与安全性」下。"
         );
     }
 
@@ -777,7 +774,7 @@ mod tests {
             rows[0].costs
         );
         assert!(
-            !rows[0].costs.contains("Accessibility"),
+            !rows[0].costs.contains("辅助功能"),
             "Linux rows must not mention Accessibility, got {:?}",
             rows[0].costs
         );
@@ -803,11 +800,11 @@ mod tests {
             "Linux prose must mention the portal, got {prose:?}"
         );
         assert!(
-            prose.contains("window") || prose.contains("Window"),
+            prose.contains("窗口"),
             "Linux prose must name what is readable without a grant, got {prose:?}"
         );
         assert!(
-            !prose.contains("Accessibility"),
+            !prose.contains("辅助功能"),
             "Linux prose must not mention TCC Accessibility, got {prose:?}"
         );
         assert!(
@@ -815,7 +812,7 @@ mod tests {
             "Linux prose must not mention TCC Screen Recording, got {prose:?}"
         );
         assert!(
-            !prose.contains("Privacy & Security"),
+            !prose.contains("隐私与安全性"),
             "Linux prose must not mention macOS Privacy & Security, got {prose:?}"
         );
         assert!(
@@ -859,7 +856,7 @@ mod tests {
     #[cfg(target_os = "windows")]
     fn windows_pane_intro_is_not_macos_specific() {
         let intro = windows_pane_intro();
-        for macos in ["macOS", "Privacy & Security", "TCC"] {
+        for macos in ["macOS", "隐私与安全性", "TCC"] {
             assert!(!intro.contains(macos), "{macos} in {intro:?}");
         }
     }
@@ -905,7 +902,7 @@ mod tests {
         assert!(names_row.is_some(), "WindowNames row must exist");
 
         let row = names_row.unwrap();
-        assert_eq!(row.title, "Window and Application Names");
+        assert_eq!(row.title, "窗口与应用名称");
         assert!(
             row.buys.contains("title") || row.buys.contains("window"),
             "WindowNames buys should mention titles/windows, got {:?}",

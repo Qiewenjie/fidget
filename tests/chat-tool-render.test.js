@@ -111,7 +111,7 @@ const DRAWN = {
   pieces: [
     { className: "tool-piece tool-location", text: "/Users/oded/src/main.rs:12" },
     { className: "tool-piece tool-location", text: "/tmp/page.html" },
-    { className: "tool-piece tool-name", text: "/Users/oded/src/main.rs (+3/-1) · full diff not drawn" },
+    { className: "tool-piece tool-name", text: "/Users/oded/src/main.rs (+3/-1) · 未绘制完整差异" },
     { className: "tool-piece tool-name", text: "Terminal term-7" },
     { className: "tool-piece", text: "wrote [x](https://evil.example) and **2** hunks" },
     { className: "tool-piece", text: "spec" },

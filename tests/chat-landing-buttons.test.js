@@ -190,11 +190,11 @@ test("every branded button stays after a failed first pick", { skip: chromeSkip,
   assert.equal(seen.error, undefined, seen.error);
 
   const titles = {
-    signedOut: "Claude Code needs login",
-    died: "Claude Code couldn't start",
-    refusedByPreflight: "Claude Code couldn't start",
+    signedOut: "Claude Code 需要登录",
+    died: "Claude Code 启动失败",
+    refusedByPreflight: "Claude Code 启动失败",
     missingLauncher: "Claude Code needs npx",
-    notRunning: "Claude Code is not running",
+    notRunning: "Claude Code 未运行",
   };
   for (const [state, title] of Object.entries(titles)) {
     assert.deepEqual(
@@ -212,7 +212,7 @@ test("every branded button stays after a failed first pick", { skip: chromeSkip,
 test("a failed pick followed by another failed pick keeps all the buttons", { skip: chromeSkip, timeout: 60000 }, async () => {
   const seen = await drive();
   assert.equal(seen.error, undefined, seen.error);
-  assert.deepEqual([seen.firstOfTwo.title, seen.firstOfTwo.buttons], ["Claude Code couldn't start", BRANDED]);
+  assert.deepEqual([seen.firstOfTwo.title, seen.firstOfTwo.buttons], ["Claude Code 启动失败", BRANDED]);
   assert.deepEqual([seen.secondOfTwo.title, seen.secondOfTwo.buttons], ["Claude Code needs npx", BRANDED]);
 });
 
@@ -221,7 +221,7 @@ test("the sign-in landing draws its sign-in buttons beside all the branded butto
   assert.equal(seen.error, undefined, seen.error);
   assert.deepEqual(
     { title: seen.signIn.title, buttons: seen.signIn.buttons, signIn: seen.signIn.signIn, retry: seen.signIn.retry },
-    { title: "Codex needs login", buttons: BRANDED, signIn: ["ChatGPT", "API Key"], retry: true },
+    { title: "Codex 需要登录", buttons: BRANDED, signIn: ["ChatGPT", "API Key"], retry: true },
   );
 });
 

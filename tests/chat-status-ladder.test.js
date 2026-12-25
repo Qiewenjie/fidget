@@ -14,25 +14,25 @@ const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 const THEMES = ["minimal", "terminal", "glass"];
 // Each field's name, in order, and the cell ids its value holds.
 const FIELDS = [
-  ["Source", ["s-source"]],
-  ["Behavior", ["s-behavior"]],
-  ["Animation", ["s-animation"]],
-  ["Primitive", ["s-primitive"]],
-  ["State", ["s-state", "s-facing"]],
-  ["Director", ["s-director"]],
-  ["Happened", ["s-happened"]],
+  ["来源", ["s-source"]],
+  ["行为", ["s-behavior"]],
+  ["动画", ["s-animation"]],
+  ["基础动作", ["s-primitive"]],
+  ["状态", ["s-state", "s-facing"]],
+  ["导演", ["s-director"]],
+  ["刚发生的事", ["s-happened"]],
 ];
 const PLAIN_LINE = "Wander toward cursor for a very long time (idle) · next thought in 12s";
 // Every Animation source key, and the label its field must show in full.
 const SOURCE_LABELS = {
-  idle_loop: "Idle Loop",
-  engine: "Engine",
-  local_director: "Local Director",
-  ai_requested: "AI Requested",
+  idle_loop: "空闲循环",
+  engine: "引擎",
+  local_director: "本地导演",
+  ai_requested: "AI 请求",
   ai_mcp: "AI MCP",
-  user_invoked: "User Invoked",
-  ai_feedback: "AI Feedback",
-  onboarding: "Onboarding",
+  user_invoked: "用户触发",
+  ai_feedback: "AI 反馈",
+  onboarding: "新手引导",
 };
 
 function measure() {

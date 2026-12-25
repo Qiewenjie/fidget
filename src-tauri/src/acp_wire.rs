@@ -882,8 +882,8 @@ impl Wire {
             .recv_timeout(SIGN_IN_WAIT)
         {
             Ok(result) => result,
-            Err(RecvTimeoutError::Timeout) => Err("sign-in timed out".to_string()),
-            Err(RecvTimeoutError::Disconnected) => Err("harness exited".to_string()),
+            Err(RecvTimeoutError::Timeout) => Err("登录超时".to_string()),
+            Err(RecvTimeoutError::Disconnected) => Err("Harness 已退出".to_string()),
         }
     }
 
@@ -898,7 +898,7 @@ impl Wire {
                 method_id: method_id.to_string(),
                 reply,
             })
-            .map_err(|_| "harness exited".to_string())?;
+            .map_err(|_| "Harness 已退出".to_string())?;
         Ok(rx)
     }
 
@@ -912,11 +912,11 @@ impl Wire {
                 session_id: session_id.to_string(),
                 reply,
             })
-            .map_err(|_| "harness exited".to_string())?;
+            .map_err(|_| "Harness 已退出".to_string())?;
         match rx.recv_timeout(CLOSE_WAIT) {
             Ok(result) => result,
-            Err(RecvTimeoutError::Timeout) => Err("session/close timed out".to_string()),
-            Err(RecvTimeoutError::Disconnected) => Err("harness exited".to_string()),
+            Err(RecvTimeoutError::Timeout) => Err("session/close 超时".to_string()),
+            Err(RecvTimeoutError::Disconnected) => Err("Harness 已退出".to_string()),
         }
     }
 
@@ -1665,19 +1665,19 @@ async fn serve(
                     let _ = reply.send(Progress::Done(Err(TurnError::Busy)));
                 }
                 (Msg::Open { reply, .. }, Job::Turn { .. }) => {
-                    let _ = reply.send(Err(OpenError::Failed("a turn is in flight".to_string())));
+                    let _ = reply.send(Err(OpenError::Failed("已有回合在进行中".to_string())));
                 }
                 (Msg::Configure { reply, .. }, Job::Turn { .. }) => {
-                    let _ = reply.send(Err(OpenError::Failed("a turn is in flight".to_string())));
+                    let _ = reply.send(Err(OpenError::Failed("已有回合在进行中".to_string())));
                 }
                 // Not sent under `session/prompt`. The click hears it now,
                 // instead of waiting out the sign-in budget.
                 (Msg::Authenticate { reply, .. }, Job::Turn { .. })
                 | (Msg::Close { reply, .. }, Job::Turn { .. }) => {
-                    let _ = reply.send(Err("a turn is in flight".to_string()));
+                    let _ = reply.send(Err("已有回合在进行中".to_string()));
                 }
                 (Msg::Authenticate { reply, .. }, _) if signing_in => {
-                    let _ = reply.send(Err("sign-in already in progress".to_string()));
+                    let _ = reply.send(Err("登录已在进行中".to_string()));
                 }
                 (Msg::Authenticate { method_id, reply }, _) => {
                     // `async move` copies the `&ConnectionTo`, and the
@@ -1791,7 +1791,7 @@ async fn serve(
         Job::Idle => {}
     }
     if let Some((_, reply)) = auth {
-        let _ = reply.send(Err("harness exited".to_string()));
+        let _ = reply.send(Err("Harness 已退出".to_string()));
     }
     for question in held.pending {
         question.cancel(on_event);

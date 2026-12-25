@@ -115,12 +115,12 @@ const HISTORY = [
 ];
 
 const DRAWN = [
-  { kind: "note", label: null, open: null, stamped: false, text: "Earlier in this session." },
-  { kind: "prompt", label: "Prompt", open: "false", stamped: false, text: "what just happened: they typed\nthey said: hi" },
-  { kind: "thought", label: "Thinking", open: "false", stamped: false, text: "Weighing it" },
+  { kind: "note", label: null, open: null, stamped: false, text: "本次会话更早的内容。" },
+  { kind: "prompt", label: "提示词", open: "false", stamped: false, text: "what just happened: they typed\nthey said: hi" },
+  { kind: "thought", label: "思考中", open: "false", stamped: false, text: "Weighing it" },
   { kind: "restored", label: "Buddy Bot", open: null, stamped: false, text: "wave\nHello from before" },
   { kind: "tool", label: "Read roster.json · failed", open: "false", stamped: false, text: "no such file" },
-  { kind: "plan-steps", label: "Plan", open: null, stamped: false, text: "Read the roster" },
+  { kind: "plan-steps", label: "计划", open: null, stamped: false, text: "Read the roster" },
   { kind: "restored", label: "Buddy Bot", open: null, stamped: false, text: "Done." },
 ];
 
@@ -163,7 +163,7 @@ test(
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.rows, [
       ...DRAWN,
-      { kind: "you", label: "You", open: null, stamped: true, text: "are you back?" },
+      { kind: "you", label: "你", open: null, stamped: true, text: "are you back?" },
       { kind: "them", label: "Buddy Bot", open: null, stamped: true, text: "Back now." },
     ]);
     assert.equal(report.livePlan, false, "a replayed plan is history, not the plan on the wire");
@@ -182,9 +182,9 @@ test(
     const report = await drive(`emit("chat-restored", ${JSON.stringify(history)});`);
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.rows, [
-      { kind: "note", label: null, open: null, stamped: false, text: "Earlier in this session." },
-      { kind: "restored", label: "You", open: null, stamped: false, text: "are you <b>there</b>?" },
-      { kind: "prompt", label: "Prompt", open: "false", stamped: false, text: "what just happened: spoken to\nthey said: are you <b>there</b>?" },
+      { kind: "note", label: null, open: null, stamped: false, text: "本次会话更早的内容。" },
+      { kind: "restored", label: "你", open: null, stamped: false, text: "are you <b>there</b>?" },
+      { kind: "prompt", label: "提示词", open: "false", stamped: false, text: "what just happened: spoken to\nthey said: are you <b>there</b>?" },
       { kind: "restored", label: "Buddy Bot", open: null, stamped: false, text: "Still here" },
     ]);
   },
@@ -200,7 +200,7 @@ test(
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.rows[2], {
       kind: "thought",
-      label: "Thinking",
+      label: "思考中",
       open: "true",
       stamped: false,
       text: "Weighing it",
@@ -245,7 +245,7 @@ test(
     assert.equal(text("thought"), "Saw spec\n[link passwd file:///etc/passwd]");
     assert.equal(text("restored"), "brief");
     assert.equal(
-      report.rows.find((row) => row.kind === "note" && row.label === "Thinking").text,
+      report.rows.find((row) => row.kind === "note" && row.label === "思考中").text,
       "Live live\n**kept as written**",
     );
     const urls = ["https://example.com/spec.md", "https://example.com/brief", "https://example.com/live"];
@@ -312,7 +312,7 @@ test(
         pieces: [
           "/Users/oded/src/main.rs:12",
           "/tmp/page.html",
-          "/Users/oded/src/main.rs (+3/-1) · full diff not drawn",
+          "/Users/oded/src/main.rs (+3/-1) · 未绘制完整差异",
           "Terminal term-7",
           "wrote [x](https://evil.example) and **2** hunks",
           "spec",
@@ -353,7 +353,7 @@ test(
     assert.equal(report.error, undefined, report.error);
     assert.deepEqual(report.tools[0].pieces, [
       "/tmp/a\nbc.rs:2",
-      "/tmp/x\r\nyz.rs (+1/-0) · full diff not drawn",
+      "/tmp/x\r\nyz.rs (+1/-0) · 未绘制完整差异",
       "Terminal t\n12",
       "kept\nlines",
     ]);
@@ -378,6 +378,6 @@ test(
     ];
     const report = await drive(`emit("chat-restored", ${JSON.stringify(history)});`);
     assert.equal(report.error, undefined, report.error);
-    assert.deepEqual(report.tools[0].pieces, ["/big.rs (+100000/-90000, approximate) · full diff not drawn"]);
+    assert.deepEqual(report.tools[0].pieces, ["/big.rs (+100000/-90000，近似值) · 未绘制完整差异"]);
   },
 );

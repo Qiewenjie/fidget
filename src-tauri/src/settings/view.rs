@@ -216,11 +216,10 @@ fn harness_in_force(settings: &Settings) -> (String, String) {
 /// (ADR-0018), asks for none, and runs no login.
 fn harness_state(harness: Option<&crate::harness::HarnessInspect>) -> String {
     match harness {
-        None => "Not attached. The HTTP endpoint below is the AI brain.".to_string(),
+        None => "未连接。下面的 HTTP 端点是 AI 大脑。".to_string(),
         Some(attached) => match &attached.login {
             Some(login) => format!(
-                "{} attached but not authenticated. Run `{login}` in a terminal - \
-                 Fidget never asks for it.",
+                "{} 已连接但未认证。在终端运行 `{login}`——Fidget 从不索要它。",
                 attached.name
             ),
             // Configured and not answering is not attached: `completer_from`
@@ -228,24 +227,21 @@ fn harness_state(harness: Option<&crate::harness::HarnessInspect>) -> String {
             // missing CLI waits for an install.
             None if !attached.alive => match &attached.missing {
                 Some(command) => format!(
-                    "`{command}` is not installed, so {} is not running and the fidget runs on \
-                     static weights. Fidget does not bundle `{command}` - install it{}, or switch AI \
-                     source to Model API to use an HTTP endpoint.",
+                    "`{command}` 未安装，所以 {} 未运行，小家伙靠静态权重运行。Fidget 不捆绑 `{command}`——请安装它{}，或把 AI 来源切换到 Model API 以使用 HTTP 端点。",
                     attached.name,
                     crate::harness::install_page(command)
-                        .map(|(_, url)| format!(" from {url}"))
+                        .map(|(_, url)| format!("（来自 {url}）"))
                         .unwrap_or_default(),
                 ),
                 // Apply starts the attach itself and the handshake takes a
                 // second or two. "Set but not running" over that wait reads as
                 // a Harness that never will be.
                 None if attached.initializing => format!(
-                    "{} is starting. Chat waits until it answers, and the AI runs on static \
-                     weights meanwhile.",
+                    "{} 正在启动。聊天会等到它应答，同时 AI 靠静态权重运行。",
                     attached.name
                 ),
                 None if attached.unhealthy.is_some() => format!(
-                    "{} is unhealthy: {} The fidget runs on static weights until it is fixed.",
+                    "{} 不健康：{} 在修复之前，小家伙靠静态权重运行。",
                     attached.name,
                     attached
                         .unhealthy
@@ -254,7 +250,7 @@ fn harness_state(harness: Option<&crate::harness::HarnessInspect>) -> String {
                         .unwrap_or_default()
                 ),
                 None if attached.failed.is_some() => format!(
-                    "{} failed to start: {} The fidget runs on static weights until it answers.",
+                    "{} 启动失败：{} 在它应答之前，小家伙靠静态权重运行。",
                     attached.name,
                     attached
                         .failed
@@ -263,15 +259,13 @@ fn harness_state(harness: Option<&crate::harness::HarnessInspect>) -> String {
                         .unwrap_or_default()
                 ),
                 None => format!(
-                    "{} is set but not running, so the fidget runs on static weights until it \
-                     answers. It stays the AI brain while it is set; you may switch AI source at any \
-                     time. Apply takes effect at once.",
+                    "{} 已设置但未运行，所以小家伙靠静态权重运行，直到它应答。只要它处于设置状态，它就是 AI 大脑；你可以随时切换 AI 来源。点「应用」立即生效。",
                     attached.name
                 ),
             },
             None => match &attached.session_id {
-                Some(id) => format!("{} attached, session {id}.", attached.name),
-                None => format!("{} attached; no session opened yet.", attached.name),
+                Some(id) => format!("{} 已连接，会话 {id}。", attached.name),
+                None => format!("{} 已连接；尚未打开会话。", attached.name),
             },
         },
     }
@@ -298,11 +292,7 @@ fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegistration {
                  claude mcp add --transport http fidget \"{url}\" \
                  --header \"Authorization: Bearer {token}\""
             ),
-            steps: "Run both lines in a terminal, then exit your Claude session and start a \
-             new one with `claude`. The remove is not optional: re-adding a name Claude \
-             Code already knows keeps the old URL and token and reports success. Add `-s \
-             user` only if you want the same entry in every project. `claude mcp list` \
-             says whether it connected."
+            steps: "在终端运行这两行，然后退出你的 Claude 会话，用 `claude` 开始一个新会话。remove 不是可选项：重新添加 Claude Code 已知的名称会保留旧 URL 和令牌并报告成功。仅当你想在每个项目中使用相同条目时才添加 `-s user`。`claude mcp list` 会显示是否已连接。"
                 .to_string(),
             paste_token: None,
         },
@@ -312,12 +302,7 @@ fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegistration {
                  codex mcp add fidget --url '{url}' --bearer-token-env-var FIDGET_MCP_TOKEN"
             ),
             steps: format!(
-                "Run both lines in a terminal where Codex will inherit the environment, then \
-                 run `mcpServer/refresh` from your Codex session to pick up the change. If \
-                 `mcpServer/refresh` is unavailable, exit your Codex session and open a new \
-                 one. Alternatively, add or update `[mcp_servers.fidget]` in \
-                 `~/.codex/config.toml` with `url = \"{url}\"` and `http_headers = {{ \
-                 \"Authorization\" = \"Bearer {token}\" }}`."
+                "在 Codex 会继承环境变量的终端运行这两行，然后在 Codex 会话中运行 `mcpServer/refresh` 以获取更改。如果 `mcpServer/refresh` 不可用，退出 Codex 会话并打开新会话。或者，在 `~/.codex/config.toml` 中添加或更新 `[mcp_servers.fidget]`，设置 `url = \"{url}\"` 和 `http_headers = {{ \"Authorization\" = \"Bearer {token}\" }}`。"
             ),
             paste_token: None,
         },
@@ -330,10 +315,7 @@ fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegistration {
                  copilot mcp add --transport http fidget \"{url}\" \
                  --header \"Authorization: Bearer {token}\""
             ),
-            steps: "Run both lines in a terminal, then start a new `copilot` session. The \
-             remove is not optional: `copilot mcp add` refuses a name it already \
-             holds. This writes `~/.copilot/mcp-config.json` (user scope). \
-             `copilot mcp list` says whether it is registered."
+            steps: "在终端运行这两行，然后开始新的 `copilot` 会话。remove 不是可选项：`copilot mcp add` 会拒绝它已持有的名称。这会写入 `~/.copilot/mcp-config.json`（用户范围）。`copilot mcp list` 会显示是否已注册。"
                 .to_string(),
             paste_token: None,
         },
@@ -350,10 +332,7 @@ fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegistration {
                  \x20 }}\n\
                  }}"
             ),
-            steps: "A fragment for `.cursor/mcp.json` (project) or `~/.cursor/mcp.json`, \
-             not a command. Add or update the `fidget` entry under `mcpServers`, \
-             then run `cursor-agent mcp enable fidget` in a terminal and start a \
-             new session. `cursor-agent mcp list` reports."
+            steps: "这是用于 `.cursor/mcp.json`（项目）或 `~/.cursor/mcp.json` 的片段，不是命令。在 `mcpServers` 下添加或更新 `fidget` 条目，然后在终端运行 `cursor-agent mcp enable fidget` 并开始新会话。`cursor-agent mcp list` 会报告结果。"
                 .to_string(),
             paste_token: None,
         },
@@ -371,9 +350,7 @@ fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegistration {
                  \x20 }}\n\
                  }}"
             ),
-            steps: "A fragment for `.mcp.json` (project) or `~/.pi/agent/mcp.json`, not a \
-             command. Add or update the `fidget` entry under `mcpServers`. Then run \
-             `/reload` followed by `/mcp reconnect fidget` in your Pi session."
+            steps: "这是用于 `.mcp.json`（项目）或 `~/.pi/agent/mcp.json` 的片段，不是命令。在 `mcpServers` 下添加或更新 `fidget` 条目。然后在 Pi 会话中运行 `/reload`，再运行 `/mcp reconnect fidget`。"
                 .to_string(),
             paste_token: None,
         },
@@ -382,24 +359,14 @@ fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegistration {
                 "grok mcp add fidget \"{url}\" --transport http \
                  --header \"Authorization: Bearer {token}\""
             ),
-            steps: "Run it in a terminal; `grok mcp add` overwrites in place, so re-running it \
-             after a relaunch is enough. It defaults to user scope (`~/.grok/config.toml`). \
-             Add `--scope project` only if you want project-local config (careful: shareable \
-             config should not commit the token). Then in your live Grok session, run `/mcps` \
-             and press `r` to reload. `grok mcp doctor fidget` reports."
+            steps: "在终端运行它；`grok mcp add` 会原地覆盖，所以重新启动后再运行一次就够了。它默认为用户范围（`~/.grok/config.toml`）。仅当你想要项目本地配置时才添加 `--scope project`（注意：可共享配置不应提交令牌）。然后在正在运行的 Grok 会话中运行 `/mcps` 并按 `r` 重新加载。`grok mcp doctor fidget` 会报告结果。"
                 .to_string(),
             paste_token: None,
         },
         "hermes" => ByoRegistration {
             snippet: format!("hermes mcp add fidget --url '{url}' --auth header"),
             steps: format!(
-                "Run it in a terminal, then paste the raw token (no `Bearer` prefix) at the \
-                 interactive prompt. This stores `MCP_FIDGET_API_KEY` in `~/.hermes/.env` \
-                 and adds the header `Bearer ${{MCP_FIDGET_API_KEY}}`. Then run `/reload-mcp` \
-                 in your Hermes session. Alternatively, add or update `fidget:` under \
-                 `mcp_servers:` in `~/.hermes/config.yaml` with `url: \"{url}\"` and `headers:` \
-                 → `Authorization: \"Bearer <token>\"`; keep the indentation exactly. \
-                 `hermes mcp test fidget` reports."
+                "在终端运行它，然后在交互提示处粘贴原始令牌（不要 `Bearer` 前缀）。这会把 `MCP_FIDGET_API_KEY` 存入 `~/.hermes/.env`，并添加标头 `Bearer ${{MCP_FIDGET_API_KEY}}`。然后在 Hermes 会话中运行 `/reload-mcp`。或者，在 `~/.hermes/config.yaml` 的 `mcp_servers:` 下添加或更新 `fidget:`，设置 `url: \"{url}\"` 和 `headers:` → `Authorization: \"Bearer <token>\"`；保持缩进完全一致。`hermes mcp test fidget` 会报告结果。"
             ),
             paste_token: Some(token.to_string()),
         },
@@ -411,21 +378,14 @@ fn byo_registration(harness: &str, url: &str, token: &str) -> ByoRegistration {
                 "opencode mcp add fidget --url '{url}' --header \"Authorization=Bearer {token}\""
             ),
             steps: format!(
-                "Run it in a terminal, then restart your OpenCode session. OpenCode does not \
-                 re-read MCP mid-session. If OpenCode tries OAuth, set `\"oauth\": false` in \
-                 the config. Alternatively, merge this flat `mcp.fidget` content into \
-                 `opencode.jsonc` (not nested `mcp.servers`): `{{ \"mcp\": {{ \"fidget\": \
-                 {{ \"type\": \"remote\", \"url\": \"{url}\", \"oauth\": false, \"headers\": \
-                 {{ \"Authorization\": \"Bearer {token}\" }} }} }} }}`. `opencode mcp list` \
-                 reports."
+                "在终端运行它，然后重启 OpenCode 会话。OpenCode 不会在会话中途重新读取 MCP。如果 OpenCode 尝试 OAuth，在配置中设置 `\"oauth\": false`。或者，把这段扁平的 `mcp.fidget` 内容合并到 `opencode.jsonc` 中（不是嵌套的 `mcp.servers`）：`{{ \"mcp\": {{ \"fidget\": {{ \"type\": \"remote\", \"url\": \"{url}\", \"oauth\": false, \"headers\": {{ \"Authorization\": \"Bearer {token}\" }} }} }} }}`。`opencode mcp list` 会报告结果。"
             ),
             paste_token: None,
         },
         _ => ByoRegistration {
             snippet: format!("URL:   {url}\nToken: {token}"),
             steps: format!(
-                "No generated snippet for {harness:?}. Point the Harness at that URL over \
-                 Streamable HTTP and have it send `Authorization: Bearer <token>`."
+                "没有为 {harness:?} 生成片段。让 Harness 通过 Streamable HTTP 指向该 URL，并发送 `Authorization: Bearer <token>`。"
             ),
             paste_token: None,
         },
@@ -451,8 +411,7 @@ pub fn byo_rows(harness: &str) -> ByoRegistration {
         }
         None => ByoRegistration {
             snippet: String::new(),
-            steps: "The loopback MCP server did not start this run, so there is nothing to \
-             register. Restarting Fidget is the fix; stderr says why it failed."
+            steps: "本次运行回环 MCP 服务器未启动，所以没有可注册的内容。重启 Fidget 是修复办法；stderr 会说明失败原因。"
                 .to_string(),
             paste_token: None,
         },
@@ -685,13 +644,13 @@ impl SettingsView {
         if model::env_override(model::API_KEY).is_some() {
             // The variable's key is the one `resolve` hands the Completer, so
             // the stored fingerprint would name a key nothing uses.
-            "Overridden by env".to_string()
+            "已被环境变量覆盖".to_string()
         } else if !self.api_key_error.is_empty() {
-            format!("Unavailable: {}", self.api_key_error)
+            format!("不可用：{}", self.api_key_error)
         } else if self.api_key_set {
-            format!("Set: {}", self.api_key_fingerprint)
+            format!("已设置：{}", self.api_key_fingerprint)
         } else {
-            "Not set".into()
+            "未设置".into()
         }
     }
 

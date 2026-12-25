@@ -1,26 +1,26 @@
 <!doctype html>
 <!-- The Settings surface as a webview, on the Chat surface's tokens. -->
-<html lang="en" class="chat-ui-minimal">
+<html lang="zh-CN" class="chat-ui-minimal">
   <head>
     <meta charset="utf-8" />
-    <title>Fidget Settings</title>
+    <title>Fidget 设置</title>
     <link rel="stylesheet" href="chat-ui.css" />
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body>
     <header class="set-bar">
-      <h1>Settings</h1>
+      <h1>设置</h1>
     </header>
-    <nav class="set-tabs" role="tablist" aria-label="Settings">
-      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="true">Presence</button>
-      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false">Character</button>
-      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false">AI</button>
-      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false">Chat</button>
-      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false">Privacy</button>
-      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false">Caffeinate</button>
-      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false">Development</button>
+    <nav class="set-tabs" role="tablist" aria-label="设置">
+      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="true" data-title="在场">在场</button>
+      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false" data-title="角色">角色</button>
+      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false" data-title="AI">AI</button>
+      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false" data-title="聊天">聊天</button>
+      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false" data-title="隐私">隐私</button>
+      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false" data-title="保持唤醒">保持唤醒</button>
+      <button class="set-tab" type="button" role="tab" aria-controls="set-panel" aria-selected="false" data-title="开发">开发</button>
     </nav>
-    <main class="set-form" id="set-panel" role="tabpanel" aria-label="Presence"></main>
+    <main class="set-form" id="set-panel" role="tabpanel" aria-label="在场"></main>
     <footer class="set-footer" id="set-footer"></footer>
     <script type="module" src="settings.js"></script>
   </body>

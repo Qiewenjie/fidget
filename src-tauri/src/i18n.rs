@@ -1,5 +1,6 @@
-//! The language the character is asked to speak in. The interface stays in
-//! English. `--lang` overrides the saved setting; System uses the machine's locale.
+//! The language the character is asked to speak in. The interface is in
+//! Simplified Chinese. `--lang` overrides the saved setting; System uses the
+//! machine's locale.
 
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::OnceLock;
@@ -12,11 +13,12 @@ pub enum Lang {
     En,
     Fr,
     Es,
+    Zh,
 }
 
 impl Lang {
     /// The languages offered by Settings and accepted by `--lang`.
-    pub const ALL: [Lang; 3] = [Lang::En, Lang::Fr, Lang::Es];
+    pub const ALL: [Lang; 4] = [Lang::Zh, Lang::En, Lang::Fr, Lang::Es];
 
     /// The tag saved in settings and taken by `--lang`.
     pub fn code(self) -> &'static str {
@@ -24,6 +26,7 @@ impl Lang {
             Lang::En => "en",
             Lang::Fr => "fr",
             Lang::Es => "es",
+            Lang::Zh => "zh",
         }
     }
 
@@ -33,6 +36,7 @@ impl Lang {
             Lang::En => "English",
             Lang::Fr => "Français",
             Lang::Es => "Español",
+            Lang::Zh => "简体中文",
         }
     }
 
@@ -42,6 +46,7 @@ impl Lang {
             Lang::En => "English",
             Lang::Fr => "French",
             Lang::Es => "Spanish",
+            Lang::Zh => "Simplified Chinese",
         }
     }
 
@@ -86,7 +91,7 @@ pub fn flag() -> Option<Lang> {
         Some(value) => {
             let parsed = Lang::parse(&value);
             if parsed.is_none() {
-                eprintln!("language: --lang {value} must be en, fr, or es; ignoring it");
+                eprintln!("language: --lang {value} must be zh, en, fr, or es; ignoring it");
             }
             parsed
         }
@@ -137,6 +142,9 @@ mod tests {
         assert_eq!(Lang::parse("EN-gb"), Some(Lang::En));
         assert_eq!(Lang::parse("de"), None);
         assert_eq!(Lang::Fr.english_name(), "French");
+        assert_eq!(Lang::parse("zh-CN"), Some(Lang::Zh));
+        assert_eq!(Lang::Zh.endonym(), "简体中文");
+        assert_eq!(Lang::Zh.english_name(), "Simplified Chinese");
     }
 
     #[test]

@@ -27,7 +27,7 @@ pub const WHY: &str = "Caffeinate";
 
 /// Why the cup and the menu row are disabled when no inhibitor service answers.
 pub const UNAVAILABLE: &str =
-    "Caffeinate needs systemd-logind, elogind or a desktop screen saver service, and none answered.";
+    "保持唤醒需要 systemd-logind、elogind 或桌面屏幕保护程序服务，但没有一个应答。";
 
 const LOGIN1: &str = "org.freedesktop.login1";
 const LOGIN1_PATH: &str = "/org/freedesktop/login1";
@@ -335,7 +335,7 @@ impl OsCaffeinate for Inhibitors {
         }
         let plan = Plan::of(flags);
         if plan.is_empty() {
-            return Err("no flag maps to a Linux inhibitor".to_string());
+            return Err("没有标志映射到 Linux 抑制器".to_string());
         }
         self.turn += 1;
         self.orders

@@ -84,7 +84,7 @@ test("a refused model shows its notice and the old value is back in the field", 
   assert.equal(seen.error, undefined, seen.error);
   assert.deepEqual(seen.applied, { value: "nope", notice: null, alert: null });
   assert.deepEqual(seen.refused, { value: "gpt-4o-mini", notice: MODEL_NOTICE, alert: "alert" });
-  assert.match(seen.refused.notice, /You asked for "gpt-5"/, "the tried value is in the notice");
+  assert.match(seen.refused.notice, /你要求的是 "gpt-5"/, "the tried value is in the notice");
   // The Model / API row is off while a Harness drives, so it shows no notice.
   assert.deepEqual(seen.twin, { value: "gpt-4o-mini", notice: null, alert: null });
 });
@@ -93,7 +93,7 @@ test("a Harness with no effort setting says so under the effort field", { skip: 
   const seen = await drive({
     before: { director_reasoning_effort: "high" },
     steps: `
-    tab("Development");
+    tab("开发");
     await settle();
     seen.applied = row("director_reasoning_effort");
     await refresh({ director_reasoning_effort: "", director_reasoning_effort_notice: ${JSON.stringify(EFFORT_NOTICE)} });
@@ -102,7 +102,7 @@ test("a Harness with no effort setting says so under the effort field", { skip: 
   assert.equal(seen.error, undefined, seen.error);
   assert.deepEqual(seen.applied, { value: "high", notice: null, alert: null });
   assert.deepEqual(seen.refused, { value: "", notice: EFFORT_NOTICE, alert: "alert" });
-  assert.match(seen.refused.notice, /You asked for "high"/, "the tried value is in the notice");
+  assert.match(seen.refused.notice, /你要求的是 "high"/, "the tried value is in the notice");
 });
 
 test("a notice goes when the next snapshot carries none", { skip: chromeSkip, timeout: 60000 }, async () => {

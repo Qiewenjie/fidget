@@ -74,7 +74,7 @@ test("a preempted caret says what preempted it, not that an answer is missing", 
 
   const log = play(turns, [{ said: null, superseded_by: "poked" }]);
 
-  assert.deepEqual(log, ["You poked me before that answer landed, so I dropped it."]);
+  assert.deepEqual(log, ["你戳了我，赶在那个回答送达之前，所以我把它丢掉了。"]);
   assert.equal(
     log.includes(MISSING_ANSWER),
     false,
@@ -93,8 +93,8 @@ test("the note names which wake took the slot", () => {
   ]);
 
   assert.deepEqual(log, [
-    "You poked me before that answer landed, so I dropped it.",
-    "You asked something else before that answer landed, so I dropped it.",
+    "你戳了我，赶在那个回答送达之前，所以我把它丢掉了。",
+    "你问了别的事，赶在那个回答送达之前，所以我把它丢掉了。",
   ]);
 });
 
@@ -104,7 +104,7 @@ test("a cause with no clause of its own still reads as a sentence", () => {
 
   const log = play(turns, [{ said: null, superseded_by: "levitated" }]);
 
-  assert.deepEqual(log, ["Something else started before that answer landed, so I dropped it."]);
+  assert.deepEqual(log, ["别的事开始了，赶在那个回答送达之前，所以我把它丢掉了。"]);
 });
 
 test("a Harness error is the Shell's line as sent, under no second prefix", () => {

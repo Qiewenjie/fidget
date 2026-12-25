@@ -132,7 +132,7 @@ test(
     assert.equal(report.answering.composer, true);
 
     assert.equal(report.switched.landing, true);
-    assert.equal(report.switched.title, "Initializing Hermes…", "a different Harness replaces it");
+    assert.equal(report.switched.title, "正在初始化 Hermes…", "a different Harness replaces it");
     assert.deepEqual(report.switched.links, []);
   },
 );

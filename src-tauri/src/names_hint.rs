@@ -442,7 +442,7 @@ mod tests {
             Then::Reveal(crate::settings::form::Reveal::WindowNamesConsent)
         );
         let target = crate::settings::form::Reveal::WindowNamesConsent.target();
-        assert_eq!(target.tab, "Privacy");
+        assert_eq!(target.tab, "隐私");
         assert_eq!(target.row, window_names_row());
         assert!(!settings.lock().expect("lock").names_hint_dismissed);
         assert!(!settings.lock().expect("lock").use_window_names);

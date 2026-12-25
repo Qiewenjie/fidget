@@ -381,7 +381,7 @@ mod tests {
             let description = form::describe();
             let event = Event::Shortcut {
                 id: form::DIRECTOR_BASE_URL_PICK_ID.into(),
-                value: "Custom".into(),
+                value: "自定义".into(),
                 current: String::new(),
             };
             assert_eq!(

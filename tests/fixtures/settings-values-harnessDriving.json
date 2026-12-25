@@ -10,8 +10,8 @@
   "caffeinate_system": true,
   "capturable": true,
   "character": "bmo",
-  "chat_appearance": "System",
-  "chat_ui": "Minimal",
+  "chat_appearance": "跟随系统",
+  "chat_ui": "简约",
   "consent_accessibility": true,
   "consent_input_monitoring": false,
   "consent_screen_recording": false,
@@ -34,7 +34,7 @@
   "harness_cwd": "",
   "harness_memory": true,
   "harness_model": "gpt-4o-mini",
-  "harness_state": "claude attached, session 01J8ZC6K9QF3TSN4PYRWX2HDAB.",
+  "harness_state": "claude 已连接，会话 01J8ZC6K9QF3TSN4PYRWX2HDAB。",
   "harness_turn_timeout_secs": "300",
   "hidden": false,
   "hotkey": "Control-Option-Command-B",
@@ -65,5 +65,5 @@
   "trace_engine": false,
   "trace_frames": false,
   "trace_hittest": false,
-  "language": "System"
+  "language": "跟随系统"
 }

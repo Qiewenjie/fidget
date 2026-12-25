@@ -6,11 +6,11 @@ import { composerPlaceholder } from "../src/chat-connect.js";
 test("when nothing can answer, the composer keeps the disabled string", () => {
   assert.equal(
     composerPlaceholder({ name: "bmo", configured: false, enabled: false }),
-    "Nothing can answer yet",
+    "还没有能回答的",
   );
   assert.equal(
     composerPlaceholder({ name: "bmo", configured: true, enabled: false }),
-    "Nothing can answer yet",
+    "还没有能回答的",
   );
   assert.equal(
     composerPlaceholder({
@@ -19,7 +19,7 @@ test("when nothing can answer, the composer keeps the disabled string", () => {
       enabled: true,
       login: "claude /login",
     }),
-    "Nothing can answer yet",
+    "还没有能回答的",
   );
 });
 
@@ -31,6 +31,6 @@ test("a Harness that is set but not running is not something that can answer", (
       enabled: true,
       harness: { name: "hermes", session: null, alive: false, login: null },
     }),
-    "Nothing can answer yet",
+    "还没有能回答的",
   );
 });

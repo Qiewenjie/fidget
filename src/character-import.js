@@ -3,11 +3,11 @@
 // receives read/write access to arbitrary files.
 
 function importMessage(name) {
-  return `${name} installed. Restart Fidget to use it.`;
+  return `${name} 已安装。重启 Fidget 后即可使用。`;
 }
 
 function removeMessage(name) {
-  return `Fidget's copy of ${name} removed. Restart Fidget to update the Character menu.`;
+  return `已移除 Fidget 中的 ${name} 副本。重启 Fidget 后角色菜单会更新。`;
 }
 
 export function mountCharacterImports(panel) {
@@ -17,19 +17,19 @@ export function mountCharacterImports(panel) {
   const wrap = document.createElement("div");
   wrap.className = "set-character-imports";
   const heading = document.createElement("h3");
-  heading.textContent = "Character Imports";
+  heading.textContent = "导入的角色";
   const intro = document.createElement("p");
   intro.className = "set-help";
-  intro.textContent = "Add a Character from a ZIP file or folder.";
+  intro.textContent = "从 ZIP 文件或文件夹添加角色。";
   const warning = document.createElement("p");
   warning.className = "set-notice set-caution";
-  warning.textContent = "Characters include a personality the AI reads. Only import ones from people you trust.";
+  warning.textContent = "角色包含 AI 会读取的个性设定。只导入你信任的人提供的角色。";
   const importButton = document.createElement("button");
   importButton.type = "button";
-  importButton.textContent = "Import from zip";
+  importButton.textContent = "从 ZIP 导入";
   const folderButton = document.createElement("button");
   folderButton.type = "button";
-  folderButton.textContent = "Import from folder";
+  folderButton.textContent = "从文件夹导入";
   // .set-controls gives them the same size as every other Settings button.
   const controls = document.createElement("div");
   controls.className = "set-controls";
@@ -50,7 +50,7 @@ export function mountCharacterImports(panel) {
   // The Shell returns bare errors; this is the one place that labels them.
   const showError = (error) => {
     const detail = typeof error === "string" ? error : (error?.message || String(error));
-    message.textContent = `Character Imports: ${detail}`;
+    message.textContent = `导入角色：${detail}`;
   };
 
   async function refresh() {
@@ -60,7 +60,7 @@ export function mountCharacterImports(panel) {
       list.replaceChildren();
       if (characters.length === 0) {
         const empty = document.createElement("li");
-        empty.textContent = "No imported Characters yet.";
+        empty.textContent = "还没有导入的角色。";
         list.append(empty);
       }
       for (const character of characters) {
@@ -69,9 +69,9 @@ export function mountCharacterImports(panel) {
         label.textContent = character.name;
         const remove = document.createElement("button");
         remove.type = "button";
-        remove.textContent = "Remove";
+        remove.textContent = "移除";
         remove.disabled = !character.removable;
-        if (!character.removable) remove.title = "Selected or running; switch Character and restart Fidget first";
+        if (!character.removable) remove.title = "已选中或正在运行；请先切换角色并重启 Fidget";
         remove.addEventListener("click", async () => {
           remove.disabled = true;
           try {

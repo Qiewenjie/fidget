@@ -1,14 +1,14 @@
 
 // The window-names notice. Split from chat.js, which reads `window.__TAURI__`
 // at import, so node can load this.
-const HEADING = "Window names are off";
+const HEADING = "窗口名称已关闭";
 
 const BODY =
-  "The fidget knows where your windows are, not what they are. One switch in Settings turns on titles and application names together.";
+  "小家伙知道你的窗口在哪，但不知道它们是什么。在设置里打开一个开关，即可同时启用窗口标题和应用名称。";
 
 const BUTTONS = [
-  { action: "open-settings", label: "Open Settings" },
-  { action: "dismiss", label: "Don't show this again" },
+  { action: "open-settings", label: "打开设置" },
+  { action: "dismiss", label: "不再显示" },
 ];
 
 const HIDDEN = { visible: false, heading: "", body: "", buttons: [] };

@@ -462,7 +462,7 @@ pub const BYO_TOKEN_ID: &str = "byo_token";
 pub const BYO_COPY_TOKEN_ID: &str = "byo_copy_token";
 /// The heading the registration rows sit under, spelled once so the tests and
 /// the section cannot disagree about it.
-pub const BYO_HEADING: &str = "BYO - Point existing Harness at Fidget";
+pub const BYO_HEADING: &str = "BYO - 把已有 Harness 指向 Fidget";
 pub const HARNESS_AUTH_RETRY_SECS_ID: &str = "harness_auth_retry_secs";
 pub const HARNESS_TURN_TIMEOUT_SECS_ID: &str = "harness_turn_timeout_secs";
 pub const MCP_BIN_ID: &str = "mcp_bin";
@@ -508,7 +508,7 @@ impl Reveal {
                     .map(|row| row.row_id())
                     .expect("WindowNames is in the consent catalog");
                 RevealTarget {
-                    tab: "Privacy".to_string(),
+                    tab: "隐私".to_string(),
                     row,
                     focus: RevealFocus::Row,
                 }
@@ -526,7 +526,7 @@ impl Reveal {
 /// API (wire: empty string) and Harness · Custom (wire: `custom`), which
 /// defers to the command line beside it.
 pub const HARNESS_OFF: &str = "Model API";
-pub const HARNESS_CUSTOM: &str = "Harness · Custom";
+pub const HARNESS_CUSTOM: &str = "Harness · 自定义";
 /// What `harness_choice` writes for Custom. Not a value `FIDGET_HARNESS`
 /// can take, so it cannot collide with a Harness of that name.
 pub const HARNESS_CUSTOM_VALUE: &str = "custom";
@@ -561,7 +561,7 @@ const ENDPOINTS: &[(&str, &str, &str)] = &[
 /// The title a fill-in-the-field picker rests on for a value it does not name
 /// — a base URL off the list, or a reasoning effort off it. Picking it writes
 /// nothing: the field beside it is what the custom value is.
-pub const PICKER_CUSTOM: &str = "Custom";
+pub const PICKER_CUSTOM: &str = "自定义";
 
 fn endpoint_title_of(_group: &str, name: &str, url: &str) -> String {
     format!("{name} ({url})")
@@ -682,7 +682,7 @@ pub fn harness_choice(title: &str) -> String {
 }
 
 /// The choice that follows the computer's preferred language.
-pub const LANGUAGE_SYSTEM: &str = "System";
+pub const LANGUAGE_SYSTEM: &str = "跟随系统";
 
 /// The language choices shown in the Presence popup.
 pub fn language_options() -> Vec<String> {
@@ -710,7 +710,7 @@ pub fn language_title(value: &str) -> String {
 fn language_section() -> FormSection {
     let overridden = crate::i18n::flag().is_some();
     FormSection {
-        heading: "Language".to_string(),
+        heading: "语言".to_string(),
         serves: None,
         comment: None,
         disclosure: None,
@@ -719,37 +719,33 @@ fn language_section() -> FormSection {
             id: LANGUAGE_ID.to_string(),
             label: None,
             writes: TextField::Language,
-            help: Some(
-                "Preferred language for the character's replies. The interface stays in English."
-                    .to_string(),
-            ),
+            help: Some("角色回复的首选语言。界面为简体中文。".to_string()),
             options: language_options(),
             frozen: overridden,
             batched: false,
             disclosure: Some(
-                "The character may follow the user's language when they write in another language. Behavior names are never translated."
-                    .to_string(),
+                "当你用其他语言书写时，角色可能会跟随你的语言。行为名称永不翻译。".to_string(),
             ),
-            status: overridden.then(|| "Overridden by --lang".to_string()),
+            status: overridden.then(|| "已被 --lang 覆盖".to_string()),
         }],
     }
 }
 
 pub fn chat_ui_choice(title: &str) -> String {
     match title {
-        "Minimal" => "minimal".to_string(),
-        "Terminal" => "terminal".to_string(),
-        "Glass" => "glass".to_string(),
+        "简约" => "minimal".to_string(),
+        "终端" => "terminal".to_string(),
+        "玻璃" => "glass".to_string(),
         _ => "minimal".to_string(),
     }
 }
 
 pub fn chat_ui_title(value: &str) -> String {
     match value {
-        "minimal" => "Minimal".to_string(),
-        "terminal" => "Terminal".to_string(),
-        "glass" => "Glass".to_string(),
-        _ => "Minimal".to_string(),
+        "minimal" => "简约".to_string(),
+        "terminal" => "终端".to_string(),
+        "glass" => "玻璃".to_string(),
+        _ => "简约".to_string(),
     }
 }
 
@@ -772,7 +768,7 @@ fn owned_row_parts(label: &str, var: &str, owned: bool) -> (String, bool, Option
         true => (
             label.to_string(),
             true,
-            Some(format!("Overridden by env: {var}")),
+            Some(format!("已被环境变量覆盖：{var}")),
         ),
         false => (label.to_string(), false, None),
     }
@@ -812,20 +808,19 @@ fn flag_row(
 
 fn director_sections(live: &Live) -> Vec<FormSection> {
     let (base_url_label, base_url_frozen, base_url_status) =
-        env_row_parts("Base URL", model::BASE_URL);
-    let (model_label, model_frozen, model_status) = env_row_parts("Model", model::MODEL);
-    let (api_key_label, api_key_frozen, api_key_status) = env_row_parts("API key", model::API_KEY);
+        env_row_parts("基础 URL", model::BASE_URL);
+    let (model_label, model_frozen, model_status) = env_row_parts("模型", model::MODEL);
+    let (api_key_label, api_key_frozen, api_key_status) = env_row_parts("API 密钥", model::API_KEY);
     let (director_label, director_frozen, director_status) =
-        switch_row_parts("AI on", model::ENABLED);
-    let (wake_label, wake_frozen, wake_status) =
-        env_row_parts("First wake, in seconds", model::WAKE_SECS);
+        switch_row_parts("开启 AI", model::ENABLED);
+    let (wake_label, wake_frozen, wake_status) = env_row_parts("首次唤醒（秒）", model::WAKE_SECS);
 
     vec![
         FormSection {
             heading: "AI".to_string(),
             serves: None,
-            comment: Some("Control whether the fidget improvises, and how often it starts a conversation on its own.".to_string()),
-            disclosure: Some("The fidget can run on static weights (no model calls) or with a Model API (the HTTP endpoint below, or an attached Harness). AI on with no Harness uses the HTTP endpoint. An attached Harness that answers becomes the \"AI brain\".".to_string()),
+            comment: Some("控制小家伙是否即兴发挥，以及它主动发起对话的频率。".to_string()),
+            disclosure: Some("小家伙可以靠静态权重运行（不调用模型），也可以使用 Model API（下面的 HTTP 端点，或已连接的 Harness）。开启 AI 且未连接 Harness 时使用 HTTP 端点。已连接且能应答的 Harness 会成为「AI 大脑」。".to_string()),
             status: None,
             rows: vec![
                 FormRow::Checkbox {
@@ -834,20 +829,20 @@ fn director_sections(live: &Live) -> Vec<FormSection> {
                     writes: BoolField::DirectorEnabled,
                     batched: true,
                     frozen: director_frozen,
-                    help: Some("Lets the model pick what happens next.".to_string()),
+                    help: Some("让模型决定接下来发生什么。".to_string()),
                     comment: None,
-                    disclosure: Some("With this off, the fidget runs on static weights: predefined behaviors chosen by their declared weights, no model involved. With it on and no Harness attached, the HTTP endpoint (base URL, model, and key below) proposes behaviors and short lines. With it on and a Harness attached that answers, that Harness is the \"AI brain\" for every Instance.".to_string()),
+                    disclosure: Some("关闭时，小家伙靠静态权重运行：按预定义权重挑选行为，不涉及模型。开启且未连接 Harness 时，HTTP 端点（下面的基础 URL、模型和密钥）会提出行为和短句。开启且已连接能应答的 Harness 时，该 Harness 是每个实例的「AI 大脑」。".to_string()),
                     status: director_status,
                 },
                 FormRow::Checkbox {
                     id: PROACTIVE_ID.to_string(),
-                    label: "Proactive model calls".to_string(),
+                    label: "主动调用模型".to_string(),
                     writes: BoolField::ProactiveWakes,
                     batched: true,
                     frozen: false,
-                    help: Some("Acts on its own, not only when asked.".to_string()),
+                    help: Some("会主动行动，不只在被问时才动。".to_string()),
                     comment: None,
-                    disclosure: Some("Proactive model calls address you after being idle long enough, on an exponential backoff. With this off, wakes are reactive only — you have to address it first. The switch below sets how long the first one waits.".to_string()),
+                    disclosure: Some("主动调用模型会在空闲足够久后向你搭话，间隔按指数退避。关闭后，唤醒只作被动响应——你得先跟它说话。下面的开关决定第一次等待多久。".to_string()),
                     status: None,
                 },
                 FormRow::TextField {
@@ -863,11 +858,11 @@ fn director_sections(live: &Live) -> Vec<FormSection> {
                 },
                 FormRow::Composite {
                     id: "session_actions".to_string(),
-                    help: Some("Throws the conversation in flight away and opens a fresh one.".to_string()),
-                    disclosure: Some("Every other row stays where it is: the same AI source, the same model and key, the same Blank AI, the same Character and Instance Prompt. What goes is the conversation — the turns held here, and the history, tool results, and files the AI brain was holding for this fidget. The next wake is an opening turn rather than a follow-up.".to_string()),
+                    help: Some("丢弃进行中的对话，开启一段新的。".to_string()),
+                    disclosure: Some("其他每一行都保持不变：相同的 AI 来源、相同的模型和密钥、相同的空白 AI、相同的角色和实例提示词。丢弃的是对话——这里保存的回合，以及 AI 大脑为这个小家伙保存的历史、工具结果和文件。下一次唤醒是开场回合，而不是续聊。".to_string()),
                     controls: vec![CompositeControl::Button {
                         id: NEW_SESSION_ID.to_string(),
-                        label: "Start new session".to_string(),
+                        label: "开始新会话".to_string(),
                         frozen: false,
                     }],
                 },
@@ -876,7 +871,7 @@ fn director_sections(live: &Live) -> Vec<FormSection> {
         completer_source_section(),
         harness_section(&live.pi_mcp_dir),
         FormSection {
-            heading: "Model / API".to_string(),
+            heading: "模型 / API".to_string(),
             serves: Some(AiSource::ModelApi),
             comment: None,
             disclosure: None,
@@ -885,8 +880,8 @@ fn director_sections(live: &Live) -> Vec<FormSection> {
                 FormRow::Composite {
                     id: "base_url_pick".to_string(),
                     help: Some(match base_url_frozen {
-                        true => "Off, for the same reason the field beside it is.".to_string(),
-                        false => "Fills in the field beside it. Any other OpenAI-compatible endpoint can be typed there.".to_string(),
+                        true => "已关闭，原因与旁边字段相同。".to_string(),
+                        false => "填入旁边字段。也可以在那里输入其他 OpenAI 兼容端点。".to_string(),
                     }),
                     disclosure: None,
                     controls: vec![CompositeControl::Popup {
@@ -917,7 +912,7 @@ fn director_sections(live: &Live) -> Vec<FormSection> {
                     writes: TextField::DirectorModel,
                     frozen: model_frozen,
                     batched: true,
-                    help: Some("Leave blank to leave the model unset on HTTP and on a Harness. A typed name is sent as the model.".to_string()),
+                    help: Some("留空则 HTTP 和 Harness 都不设置模型。输入的名称会作为模型发送。".to_string()),
                     disclosure: None,
                     status: model_status,
                 },
@@ -935,23 +930,23 @@ fn director_sections(live: &Live) -> Vec<FormSection> {
                     disclosure: None,
                     controls: vec![CompositeControl::Button {
                         id: CLEAR_KEY_ID.to_string(),
-                        label: "Clear key".to_string(),
+                        label: "清除密钥".to_string(),
                         frozen: api_key_frozen,
                     }],
                 },
                 FormRow::Composite {
                     id: "director_actions".to_string(),
-                    help: Some("Apply saves AI switches, wake interval, endpoint, AI source, and registration choice.".to_string()),
+                    help: Some("「应用」会保存 AI 开关、唤醒间隔、端点、AI 来源和注册选择。".to_string()),
                     disclosure: None,
                     controls: vec![
                         CompositeControl::Button {
                             id: APPLY_ID.to_string(),
-                            label: "Apply".to_string(),
+                            label: "应用".to_string(),
                             frozen: false,
                         },
                         CompositeControl::Button {
                             id: CANCEL_ID.to_string(),
-                            label: "Cancel".to_string(),
+                            label: "取消".to_string(),
                             frozen: false,
                         },
                     ],
@@ -960,7 +955,7 @@ fn director_sections(live: &Live) -> Vec<FormSection> {
         },
         byo_section(),
         FormSection {
-            heading: "Last user turn".to_string(),
+            heading: "上一轮用户输入".to_string(),
             serves: None,
             comment: None,
             disclosure: None,
@@ -968,8 +963,8 @@ fn director_sections(live: &Live) -> Vec<FormSection> {
             rows: vec![FormRow::InspectBlock {
                 id: PAYLOAD_ID.to_string(),
                 label: None,
-                help: Some("The last thing sent to the model.".to_string()),
-                disclosure: Some("This is the Character Prompt (opening turn) or the short follow-up (later wakes), inspectable so you can see exactly what context leaves your machine.".to_string()),
+                help: Some("最后发送给模型的内容。".to_string()),
+                disclosure: Some("这是角色提示词（开场回合）或简短的续聊内容（之后的唤醒），可供查看，让你确切知道哪些上下文离开了你的电脑。".to_string()),
                 status: None,
             }],
         },
@@ -978,7 +973,7 @@ fn director_sections(live: &Live) -> Vec<FormSection> {
 
 fn pi_mcp_status(dir: &str) -> String {
     format!(
-        "Apply creates {dir}/.mcp.json, or updates only its Fidget entry. The entry names FIDGET_MCP_URL and FIDGET_MCP_TOKEN. The port and the token stay out of the file, and a later Apply leaves a correct file alone. Pi still needs pi-mcp-adapter, or the file does nothing."
+        "「应用」会创建 {dir}/.mcp.json，或只更新其中的 Fidget 条目。该条目引用 FIDGET_MCP_URL 和 FIDGET_MCP_TOKEN。端口和令牌不会写进文件，之后再点「应用」也不会动已正确的文件。Pi 仍需要 pi-mcp-adapter，否则该文件不起作用。"
     )
 }
 
@@ -986,30 +981,30 @@ fn pi_mcp_status(dir: &str) -> String {
 /// owns both rows, since `FIDGET_HARNESS` spells the whole choice in one value.
 /// No credential row, ever: the Harness signs itself in (ADR-0018).
 fn completer_source_section() -> FormSection {
-    let (source_label, frozen, source_status) = harness_env_row_parts("AI source");
+    let (source_label, frozen, source_status) = harness_env_row_parts("AI 来源");
     FormSection {
-        heading: "AI source".to_string(),
+        heading: "AI 来源".to_string(),
         serves: None,
-        comment: Some("Choose which \"AI brain\" answers: Model API or an attached Harness.".to_string()),
-        disclosure: Some(format!("Model API uses the HTTP endpoint below (base URL, model, and key). A Harness ({}, or Custom) attaches a child process and makes it the AI brain, and the HTTP rows stop driving. Standalone binaries (copilot, cursor-agent, goose, grok, hermes, opencode) need only their CLI on PATH. antigravity needs Google's agy_acp_server on PATH. Registry adapters (claude, codex, pi) require Node.js and npx. muse is built in: it dials the local Muse gadget bridge (127.0.0.1:18766), with the side-chat session_id read from muse-bridge.json in the data folder. Apply is the one moment the attachment changes: Cancel restores both rows and leaves the running child alone.", HARNESS_PRESETS.join(", "))),
+        comment: Some("选择由哪个「AI 大脑」应答：Model API 或已连接的 Harness。".to_string()),
+        disclosure: Some(format!("Model API 使用下面的 HTTP 端点（基础 URL、模型和密钥）。Harness（{}，或自定义）会连接一个子进程并让它成为 AI 大脑，HTTP 行随之停用。独立二进制文件（copilot、cursor-agent、goose、grok、hermes、opencode）只需其 CLI 在 PATH 中。antigravity 需要 Google 的 agy_acp_server 在 PATH 中。注册表适配器（claude、codex、pi）需要 Node.js 和 npx。muse 为内置：它连接本地 Muse 小人桥（127.0.0.1:18766），侧聊 session_id 从数据文件夹中的 muse-bridge.json 读取。只有点「应用」时连接才会改变：「取消」会恢复两行，并让运行中的子进程不受影响。", HARNESS_PRESETS.join(", "))),
         status: None,
         rows: vec![
             FormRow::Popup {
                 id: HARNESS_ID.to_string(),
                 label: Some(source_label),
                 writes: TextField::Harness,
-                help: Some("Which \"AI brain\" answers for the fidget.".to_string()),
+                help: Some("由哪个「AI 大脑」为小家伙应答。".to_string()),
                 options: harness_options(),
                 frozen,
                 batched: true,
-                disclosure: Some("Model API: the HTTP endpoint below. Harness · {name}: starts that Harness and makes it the AI brain. Standalone CLIs (copilot, cursor-agent, goose, grok, hermes, opencode) require only their binary on PATH. antigravity requires Google's agy_acp_server on PATH. Registry adapters (claude, codex, pi) also require Node.js and npx. muse is built in and dials the local Muse gadget bridge. Harness · Custom: the command line below. The line below this row shows what is attached and whether it is signed in. Apply commits the pick.".to_string()),
+                disclosure: Some("Model API：下面的 HTTP 端点。Harness · {name}：启动该 Harness 并让它成为 AI 大脑。独立 CLI（copilot、cursor-agent、goose、grok、hermes、opencode）只需其二进制文件在 PATH 中。antigravity 需要 Google 的 agy_acp_server 在 PATH 中。注册表适配器（claude、codex、pi）还需要 Node.js 和 npx。muse 为内置，连接本地 Muse 小人桥。Harness · 自定义：下面的命令行。本行下方的一行会显示已连接什么、是否已登录。点「应用」确认选择。".to_string()),
                 status: source_status,
             },
             FormRow::InspectBlock {
                 id: HARNESS_STATE_ID.to_string(),
                 label: None,
-                help: Some("Harness signs itself in - Fidget never asks for credentials.".to_string()),
-                disclosure: Some("Fidget holds no credential for the Harness. The Harness authenticates itself, and the login command this line may show is text: nothing here runs it for you. This line shows three states: not attached, attached but not signed in (with the login command), or attached and answering (with a session UUID).".to_string()),
+                help: Some("Harness 自行登录——Fidget 从不索要凭证。".to_string()),
+                disclosure: Some("Fidget 不保存 Harness 的任何凭证。Harness 自行认证，本行可能显示的登录命令只是文本：这里不会替你运行它。本行显示三种状态：未连接、已连接但未登录（附登录命令）、或已连接且能应答（附会话 UUID）。".to_string()),
                 status: None,
             },
         ],
@@ -1020,8 +1015,8 @@ fn completer_source_section() -> FormSection {
 /// row reuses the Model / API field, since that section is off while a Harness
 /// is picked.
 fn harness_section(pi_mcp_dir: &str) -> FormSection {
-    let (_, frozen, _) = harness_env_row_parts("AI source");
-    let (model_label, model_frozen, model_status) = env_row_parts("Model", model::MODEL);
+    let (_, frozen, _) = harness_env_row_parts("AI 来源");
+    let (model_label, model_frozen, model_status) = env_row_parts("模型", model::MODEL);
     FormSection {
         heading: HARNESS_HEADING.to_string(),
         serves: Some(AiSource::Harness),
@@ -1036,24 +1031,24 @@ fn harness_section(pi_mcp_dir: &str) -> FormSection {
                 writes: TextField::DirectorModel,
                 frozen: model_frozen,
                 batched: true,
-                help: Some("Leave blank for the Harness's own default. The same setting as Model under Model / API.".to_string()),
+                help: Some("留空则使用 Harness 自己的默认值。与「模型 / API」下的「模型」是同一设置。".to_string()),
                 disclosure: None,
                 status: model_status,
             },
             FormRow::Checkbox {
                 id: HARNESS_MEMORY_ID.to_string(),
-                label: "Use harness memory".to_string(),
+                label: "使用 Harness 记忆".to_string(),
                 writes: BoolField::HarnessMemory,
                 batched: true,
                 frozen: false,
-                help: Some("Uses the Harness's own memory. Applies on the next attach.".to_string()),
+                help: Some("使用 Harness 自己的记忆。下次连接时生效。".to_string()),
                 comment: None,
-                disclosure: Some("Where a Harness has a switch, this wins over its own config. On: Fidget turns memory on (claude, codex, grok, cursor-agent, goose); copilot follows your GitHub setting and hermes is on already. Off: Fidget turns it off (claude, codex, grok, cursor-agent; copilot stops saving new memories but still reads old ones). hermes, and goose when its own config loads memory, cannot be turned off from here. opencode, pi and antigravity have no memory. codex, grok, cursor-agent and hermes share that memory with your other sessions, and claude does too when it attaches in a project folder. The Harness stores what it remembers, not Fidget.".to_string()),
+                disclosure: Some("当 Harness 有开关时，此设置优先于其自身配置。开启：Fidget 打开记忆（claude、codex、grok、cursor-agent、goose）；copilot 跟随你的 GitHub 设置，hermes 本来就开着。关闭：Fidget 关闭记忆（claude、codex、grok、cursor-agent；copilot 停止保存新记忆，但仍读取旧记忆）。hermes，以及自身配置会加载记忆时的 goose，无法从这里关闭。opencode、pi 和 antigravity 没有记忆。codex、grok、cursor-agent 和 hermes 的记忆与你的其他会话共享，claude 在项目文件夹中连接时也是如此。记忆由 Harness 存储，而非 Fidget。".to_string()),
                 status: None,
             },
             FormRow::Checkbox {
                 id: PI_PROJECT_MCP_ID.to_string(),
-                label: "Write .mcp.json in the working directory".to_string(),
+                label: "在工作目录写入 .mcp.json".to_string(),
                 writes: BoolField::PiProjectMcp,
                 batched: true,
                 frozen: false,
@@ -1064,13 +1059,13 @@ fn harness_section(pi_mcp_dir: &str) -> FormSection {
             },
             FormRow::TextField {
                 id: HARNESS_COMMAND_ID.to_string(),
-                label: Some("Custom command line".to_string()),
+                label: Some("自定义命令行".to_string()),
                 placeholder: "opencode acp".to_string(),
                 writes: TextField::HarnessCommand,
                 frozen,
                 batched: true,
                 help: None,
-                disclosure: Some("The command Fidget runs when Custom is picked above. Apply commits it and re-opens the attachment. Cancel restores the line.".to_string()),
+                disclosure: Some("当上方选择「自定义」时 Fidget 运行的命令。点「应用」确认并重新建立连接。「取消」恢复原行。".to_string()),
                 status: None,
             },
         ],
@@ -1084,11 +1079,9 @@ fn byo_section() -> FormSection {
     FormSection {
         heading: BYO_HEADING.to_string(),
         serves: None,
-        comment: Some("For a Harness you start in your own terminal.".to_string()),
+        comment: Some("适用于你在自己终端中启动的 Harness。".to_string()),
         disclosure: Some(
-            "Registering Fidget as an MCP server there lets it move and emote \
-             the fidget on your screen. Nothing here changes which mind the \
-             Director uses."
+            "在那里把 Fidget 注册为 MCP 服务器，可让它移动你屏幕上的小家伙并让它做表情。这里的任何设置都不会改变导演使用哪个大脑。"
                 .to_string(),
         ),
         status: None,
@@ -1097,7 +1090,7 @@ fn byo_section() -> FormSection {
                 id: BYO_HARNESS_ID.to_string(),
                 label: Some("Harness".to_string()),
                 writes: TextField::ByoHarness,
-                help: Some("Preview instructions for this Harness. Apply saves the choice; Cancel restores it.".to_string()),
+                help: Some("预览此 Harness 的说明。点「应用」保存选择；「取消」恢复。".to_string()),
                 options: HARNESS_PRESETS.map(str::to_string).to_vec(),
                 frozen: false,
                 batched: true,
@@ -1108,13 +1101,11 @@ fn byo_section() -> FormSection {
                 id: BYO_SNIPPET_ID.to_string(),
                 label: None,
                 help: Some(
-                    "Good for this app run only. Come back here and copy it again \
-                     after a relaunch."
+                    "仅对本次应用运行有效。重新启动后回到这里再次复制。"
                         .to_string(),
                 ),
                 disclosure: Some(
-                    "The port and the token are both new every launch, so a paste \
-                     from yesterday stops connecting."
+                    "端口和令牌每次启动都是新的，所以昨天的粘贴内容会停止连接。"
                         .to_string(),
                 ),
                 status: None,
@@ -1125,7 +1116,7 @@ fn byo_section() -> FormSection {
                 disclosure: None,
                 controls: vec![CompositeControl::Button {
                     id: BYO_COPY_ID.to_string(),
-                    label: "Copy".to_string(),
+                    label: "复制".to_string(),
                     frozen: false,
                 }],
             },
@@ -1133,7 +1124,7 @@ fn byo_section() -> FormSection {
                 id: BYO_TOKEN_ID.to_string(),
                 label: None,
                 help: Some(
-                    "Paste at Hermes auth prompt; no Bearer prefix; rotates each launch."
+                    "粘贴到 Hermes 认证提示处；不要 Bearer 前缀；每次启动轮换。"
                         .to_string(),
                 ),
                 disclosure: None,
@@ -1145,7 +1136,7 @@ fn byo_section() -> FormSection {
                 disclosure: None,
                 controls: vec![CompositeControl::Button {
                     id: BYO_COPY_TOKEN_ID.to_string(),
-                    label: "Copy".to_string(),
+                    label: "复制".to_string(),
                     frozen: false,
                 }],
             },
@@ -1153,8 +1144,7 @@ fn byo_section() -> FormSection {
                 id: BYO_STEPS_ID.to_string(),
                 label: None,
                 help: Some(
-                    "This token reaches Fidget and nothing else. The Harness \
-                     signs itself in."
+                    "此令牌只能到达 Fidget，别无其他。Harness 自行登录。"
                         .to_string(),
                 ),
                 disclosure: None,
@@ -1167,7 +1157,7 @@ fn byo_section() -> FormSection {
 fn character_sections(live: &Live) -> Vec<FormSection> {
     vec![
         FormSection {
-            heading: "Character".to_string(),
+            heading: "角色".to_string(),
             serves: None,
             comment: None,
             disclosure: None,
@@ -1177,18 +1167,18 @@ fn character_sections(live: &Live) -> Vec<FormSection> {
                 label: None,
                 writes: TextField::Character,
                 help: Some(format!(
-                    "The character your fidget wears. Read from {}.",
+                    "你的小家伙所用的角色。从 {} 读取。",
                     live.characters_dir
                 )),
                 options: live.installed.clone(),
                 frozen: false,
                 batched: false,
-                disclosure: Some("Characters are packages: art, personality, and behaviors bundled together. Two ship with the app.".to_string()),
+                disclosure: Some("角色是打包好的：美术、性格和行为捆绑在一起。应用自带两个。".to_string()),
                 status: None,
             }],
         },
         FormSection {
-            heading: "Instances".to_string(),
+            heading: "实例".to_string(),
             serves: None,
             comment: None,
             disclosure: None,
@@ -1196,18 +1186,18 @@ fn character_sections(live: &Live) -> Vec<FormSection> {
             rows: vec![
                 FormRow::List {
                     id: INSTANCES_ID.to_string(),
-                    dismiss_label: "Dismiss".to_string(),
-                    help: Some("Fidgets on screen now.".to_string()),
-                    disclosure: Some("An Instance is one spawned fidget: a Character plus a user-given name and a stable id. Instances differ in personality (Instance Prompt) and behavior.".to_string()),
+                    dismiss_label: "移除".to_string(),
+                    help: Some("当前在屏幕上的小家伙。".to_string()),
+                    disclosure: Some("实例是一个已生成的小家伙：一个角色加上用户给的名字和稳定的 id。实例之间在性格（实例提示词）和行为上有所不同。".to_string()),
                 },
                 FormRow::Composite {
                     id: "new_instance".to_string(),
-                    help: Some("Adds another fidget.".to_string()),
+                    help: Some("再添加一个小家伙。".to_string()),
                     disclosure: None,
                     controls: vec![
                         CompositeControl::TextField {
                             id: NEW_NAME_ID.to_string(),
-                            placeholder: "Name".to_string(),
+                            placeholder: "名称".to_string(),
                         },
                         CompositeControl::Popup {
                             id: NEW_CHARACTER_ID.to_string(),
@@ -1217,7 +1207,7 @@ fn character_sections(live: &Live) -> Vec<FormSection> {
                         },
                         CompositeControl::Button {
                             id: SPAWN_ID.to_string(),
-                            label: "New".to_string(),
+                            label: "新建".to_string(),
                             frozen: false,
                         },
                     ],
@@ -1231,7 +1221,7 @@ fn presence_sections(bundled: bool) -> Vec<FormSection> {
     vec![
         language_section(),
         FormSection {
-            heading: "Do Not Disturb".to_string(),
+            heading: "勿扰模式".to_string(),
             serves: None,
             comment: None,
             disclosure: None,
@@ -1239,30 +1229,30 @@ fn presence_sections(bundled: bool) -> Vec<FormSection> {
             rows: vec![
                 FormRow::Checkbox {
                     id: DND_ID.to_string(),
-                    label: "Do Not Disturb".to_string(),
+                    label: "勿扰模式".to_string(),
                     writes: BoolField::DoNotDisturb,
                     batched: false,
                     frozen: false,
-                    help: Some("Stays on screen, silences sounds, stops initiating actions.".to_string()),
+                    help: Some("留在屏幕上，静音，停止主动行动。".to_string()),
                     comment: None,
-                    disclosure: Some("Do Not Disturb leaves the fidget visible but quiet: it starts no wakes on its own and refuses Behavior proposals. Quick messages, Chat replies, and the speech bubble still work, and so do Poke, Grab, and Throw. The Cue (visual + sound) acknowledges each interaction. This switch silences the sound and keeps the visual.".to_string()),
+                    disclosure: Some("勿扰模式让小家伙保持可见但安静：它不会自行唤醒，也会拒绝行为提议。快捷消息、聊天回复和对话气泡仍可使用，戳一下、抓取和扔出也一样。提示反馈（视觉+声音）会回应每次互动。此开关让声音静音，保留视觉效果。".to_string()),
                     status: None,
                 },
                 FormRow::Checkbox {
                     id: SOUND_ID.to_string(),
-                    label: "Sound".to_string(),
+                    label: "声音".to_string(),
                     writes: BoolField::Sound,
                     batched: false,
                     frozen: false,
-                    help: Some("Off silences audio cues.".to_string()),
+                    help: Some("关闭后，音频提示静音。".to_string()),
                     comment: None,
-                    disclosure: Some("A synthesized sound accompanies each Cue. This switch silences them. Do Not Disturb (above) takes the sound with it.".to_string()),
+                    disclosure: Some("每次提示反馈都伴有合成声音。此开关让它们静音。勿扰模式（上方）也会带走声音。".to_string()),
                     status: None,
                 },
             ],
         },
         FormSection {
-            heading: "Hide".to_string(),
+            heading: "隐藏".to_string(),
             serves: None,
             comment: None,
             disclosure: None,
@@ -1270,36 +1260,36 @@ fn presence_sections(bundled: bool) -> Vec<FormSection> {
             rows: vec![
                 FormRow::Checkbox {
                     id: HIDDEN_ID.to_string(),
-                    label: "Go away".to_string(),
+                    label: "躲起来".to_string(),
                     writes: BoolField::Hidden,
                     batched: false,
                     frozen: false,
-                    help: Some("Go off screen. But still exist.".to_string()),
+                    help: Some("离开屏幕。但仍然存在。".to_string()),
                     comment: None,
                     disclosure: None,
                     status: None,
                 },
                 FormRow::Checkbox {
                     id: FULLSCREEN_ID.to_string(),
-                    label: "Hide in fullscreen apps".to_string(),
+                    label: "在全屏应用中隐藏".to_string(),
                     writes: BoolField::HideInFullscreen,
                     batched: false,
                     frozen: false,
-                    help: Some("Steps aside for fullscreen apps.".to_string()),
+                    help: Some("为全屏应用让开。".to_string()),
                     comment: None,
                     disclosure: None,
                     status: None,
                 },
                 FormRow::Checkbox {
                     id: CAPTURABLE_ID.to_string(),
-                    label: "Appear in screenshots and screen shares".to_string(),
+                    label: "出现在截图和屏幕共享中".to_string(),
                     writes: BoolField::Capturable,
                     batched: false,
                     frozen: cfg!(target_os = "linux"),
                     help: Some(if cfg!(target_os = "linux") {
-                        "Fidget has no portable API to exclude itself from screen captures on Linux. Always visible.".to_string()
+                        "在 Linux 上，Fidget 没有可移植的 API 把自己排除在屏幕捕获之外。始终可见。".to_string()
                     } else {
-                        "Checked: visible in captures. Unchecked: excluded. Needs restart.".to_string()
+                        "勾选：在捕获中可见。取消勾选：排除。需要重启。".to_string()
                     }),
                     comment: None,
                     disclosure: None,
@@ -1307,15 +1297,15 @@ fn presence_sections(bundled: bool) -> Vec<FormSection> {
                 },
                 FormRow::InspectBlock {
                     id: HOTKEY_ID.to_string(),
-                    label: Some("Hide/Show Toggle".to_string()),
-                    help: Some("Hides or shows from any app.".to_string()),
+                    label: Some("隐藏/显示切换".to_string()),
+                    help: Some("在任何应用中隐藏或显示。".to_string()),
                     disclosure: None,
                     status: None,
                 },
             ],
         },
         FormSection {
-            heading: "Launch".to_string(),
+            heading: "启动".to_string(),
             serves: None,
             comment: None,
             disclosure: None,
@@ -1323,17 +1313,17 @@ fn presence_sections(bundled: bool) -> Vec<FormSection> {
             rows: vec![FormRow::Checkbox {
                 id: LAUNCH_ID.to_string(),
                 label: if bundled {
-                    "Launch at login".to_string()
+                    "登录时启动".to_string()
                 } else {
-                    "Launch at login (unimplemented)".to_string()
+                    "登录时启动（未实现）".to_string()
                 },
                 writes: BoolField::LaunchAtLogin,
                 batched: false,
                 frozen: !bundled,
                 help: Some(if bundled {
-                    "Starts Fidget when you log in.".to_string()
+                    "在你登录时启动 Fidget。".to_string()
                 } else {
-                    "Not available yet.".to_string()
+                    "尚不可用。".to_string()
                 }),
                 comment: None,
                 disclosure: None,
@@ -1345,7 +1335,7 @@ fn presence_sections(bundled: bool) -> Vec<FormSection> {
 
 fn chat_sections() -> Vec<FormSection> {
     vec![FormSection {
-        heading: "Appearance".to_string(),
+        heading: "外观".to_string(),
         serves: None,
         comment: None,
         disclosure: None,
@@ -1353,24 +1343,31 @@ fn chat_sections() -> Vec<FormSection> {
         rows: vec![
             FormRow::Popup {
                 id: "chat_ui".to_string(),
-                label: Some("UI Theme".to_string()),
+                label: Some("界面主题".to_string()),
                 writes: TextField::ChatUI,
-                help: Some("Visual design for the chat surface.".to_string()),
-                options: vec!["Minimal".to_string(), "Terminal".to_string(), "Glass".to_string()],
+                help: Some("聊天界面的视觉设计。".to_string()),
+                options: vec!["简约".to_string(), "终端".to_string(), "玻璃".to_string()],
                 frozen: false,
                 batched: false,
-                disclosure: Some("The chat UI is the chat surface's visual design. The overlay, sprite, and speech bubble are unaffected.".to_string()),
+                disclosure: Some(
+                    "聊天 UI 是聊天界面的视觉设计。覆盖层、角色形象和对话气泡不受影响。"
+                        .to_string(),
+                ),
                 status: None,
             },
             FormRow::Popup {
                 id: "chat_appearance".to_string(),
-                label: Some("Light/Dark Mode".to_string()),
+                label: Some("浅色/深色模式".to_string()),
                 writes: TextField::ChatAppearance,
-                help: Some("Light or dark for the Chat surface. System follows this computer.".to_string()),
-                options: vec!["System".to_string(), "Light".to_string(), "Dark".to_string()],
+                help: Some("聊天界面的浅色或深色。跟随系统则跟随这台电脑。".to_string()),
+                options: vec![
+                    "跟随系统".to_string(),
+                    "浅色".to_string(),
+                    "深色".to_string(),
+                ],
                 frozen: false,
                 batched: false,
-                disclosure: Some("The overlay and speech bubble are unchanged.".to_string()),
+                disclosure: Some("覆盖层和对话气泡不变。".to_string()),
                 status: None,
             },
         ],
@@ -1385,49 +1382,49 @@ fn privacy_sections(live: &Live) -> Vec<FormSection> {
         #[cfg(target_os = "macos")]
         FormRow::Checkbox {
             id: CONSENT_ACCESSIBILITY_ID.to_string(),
-            label: "Accessibility".to_string(),
+            label: "辅助功能".to_string(),
             writes: BoolField::UseAccessibility,
             batched: false,
             frozen: false,
-            help: Some("Reads the Dock's position.".to_string()),
+            help: Some("读取 Dock 的位置。".to_string()),
             comment: None,
-            disclosure: Some("Accessibility permission lets fidget read the Dock's position and height, so the sprite never disappears behind it. Window bounds require no grant on macOS; the names of what is open have their own row.".to_string()),
+            disclosure: Some("辅助功能权限让小家伙读取 Dock 的位置和高度，这样角色形象永远不会消失在它后面。在 macOS 上，窗口边界不需要授权；已打开内容的名称有单独一行。".to_string()),
             status: None,
         },
         #[cfg(target_os = "macos")]
         FormRow::Checkbox {
             id: CONSENT_SCREEN_RECORDING_ID.to_string(),
-            label: "Window and application names".to_string(),
+            label: "窗口与应用名称".to_string(),
             writes: BoolField::UseWindowNames,
             batched: false,
             frozen: false,
-            help: Some("Requires macOS Screen Recording.".to_string()),
+            help: Some("需要 macOS 屏幕录制权限。".to_string()),
             comment: None,
-            disclosure: Some("macOS Screen Recording lets your fidget read window titles. Fidget does not capture the screen. One switch covers titles and application names alike, so with it off fidget knows where the windows are and not what they are; the sprite lands on them either way. With it on, list_windows, describe_screen and the readonly MCP resource report the owning application and the title.".to_string()),
+            disclosure: Some("macOS 屏幕录制权限让你的小家伙读取窗口标题。Fidget 不会捕获屏幕。一个开关同时覆盖标题和应用名称，所以关闭时小家伙知道窗口在哪里、但不知道它们是什么；无论开关如何，角色形象都会落在窗口上。开启后，list_windows、describe_screen 和只读 MCP 资源会报告所属应用和标题。".to_string()),
             status: None,
         },
         #[cfg(target_os = "windows")]
         FormRow::Checkbox {
             id: CONSENT_WINDOW_NAMES_ID.to_string(),
-            label: "Window and Application Names".to_string(),
+            label: "窗口与应用名称".to_string(),
             writes: BoolField::UseWindowNames,
             batched: false,
             frozen: false,
-            help: Some("Reads window titles and application names.".to_string()),
+            help: Some("读取窗口标题和应用名称。".to_string()),
             comment: None,
-            disclosure: Some("This lets fidget read other applications' window titles via GetWindowText, and the application each window belongs to. No system permission prompt appears — Windows allows this by default. One switch covers both, so with it off the fidget knows where the windows are and not what they are.".to_string()),
+            disclosure: Some("这让小家伙通过 GetWindowText 读取其他应用的窗口标题，以及每个窗口所属的应用。不会出现系统权限提示——Windows 默认允许。一个开关同时覆盖两者，所以关闭时小家伙知道窗口在哪里、但不知道它们是什么。".to_string()),
             status: None,
         },
         #[cfg(target_os = "macos")]
         FormRow::Checkbox {
             id: CONSENT_INPUT_MONITORING_ID.to_string(),
-            label: "Input Monitoring".to_string(),
+            label: "输入监控".to_string(),
             writes: BoolField::UseInputMonitoring,
             batched: false,
             frozen: false,
-            help: Some("Reacts to the mouse at once, not a second late.".to_string()),
+            help: Some("立即响应鼠标，而不是慢一秒。".to_string()),
             comment: None,
-            disclosure: Some("Without this grant fidget asks macOS where the cursor is on a timer, and while it sits still that timer runs once a second — so a poke, or the cursor arriving over the art, can take that long to land. With the grant, a listen-only event tap tells the fidget the moment the mouse moves or a button goes down, which is what the Linux build already gets without asking for anything. The tap's mask holds mouse events only: it cannot see the keyboard, and it modifies nothing it hears. Unchecked, the fidget goes back to the timer. macOS asks for the grant when you check the box, and the tap starts once the grant lands.".to_string()),
+            disclosure: Some("没有此授权时，小家伙靠定时器询问 macOS 光标在哪里；当它静止时，定时器每秒运行一次——所以戳一下，或光标移到美术图上，可能要等那么久才生效。有了授权，一个只监听的事件分接头会在鼠标移动或按钮按下的瞬间告诉小家伙，这正是 Linux 版本无需请求任何权限就已获得的。分接头的掩码只包含鼠标事件：它看不到键盘，也不会修改它听到的任何内容。取消勾选后，小家伙回到定时器方式。你勾选复选框时 macOS 会请求授权，授权生效后分接头启动。".to_string()),
             status: None,
         },
     ];
@@ -1436,20 +1433,20 @@ fn privacy_sections(live: &Live) -> Vec<FormSection> {
     let consent_rows = vec![
         FormRow::Checkbox {
             id: CONSENT_PORTAL_SCREENCAST_ID.to_string(),
-            label: "Window and application names".to_string(),
+            label: "窗口与应用名称".to_string(),
             writes: BoolField::UseWindowNames,
             batched: false,
             frozen: false,
-            help: Some("Requires xdg-desktop-portal ScreenCast.".to_string()),
+            help: Some("需要 xdg-desktop-portal ScreenCast。".to_string()),
             comment: None,
-            disclosure: Some("xdg-desktop-portal ScreenCast lets fidget read Wayland window titles, and one switch covers application names with them. Your desktop prompts when you enable this; accepting shows the consent was granted. Off does not revoke the portal session while the app runs. Window positions are readable without a grant either way.".to_string()),
+            disclosure: Some("xdg-desktop-portal ScreenCast 让小家伙读取 Wayland 窗口标题，一个开关同时覆盖应用名称。启用时你的桌面会弹出提示；接受即表示已授予同意。关闭不会在应用运行期间撤销门户会话。无论如何，窗口位置无需授权即可读取。".to_string()),
             status: None,
         },
     ];
 
     vec![
         FormSection {
-            heading: "What the fidget can see".to_string(),
+            heading: "小家伙能看到什么".to_string(),
             serves: None,
             comment: consent_comment,
             disclosure: None,
@@ -1457,7 +1454,7 @@ fn privacy_sections(live: &Live) -> Vec<FormSection> {
             rows: consent_rows,
         },
         FormSection {
-            heading: "Excluded applications".to_string(),
+            heading: "排除的应用".to_string(),
             serves: None,
             comment: None,
             disclosure: None,
@@ -1466,9 +1463,9 @@ fn privacy_sections(live: &Live) -> Vec<FormSection> {
                 id: EXCLUDED_ID.to_string(),
                 label: None,
                 writes: TextField::ExcludedApplications,
-                help: Some("One app name per line. Those windows stay out of MCP sensing.".to_string()),
+                help: Some("每行一个应用名称。这些窗口不会出现在 MCP 感知中。".to_string()),
                 editable: true,
-                disclosure: Some("Applications on this list never appear in MCP sensing tool results (window metadata). The fidget can still sit on their windows. Password fields are excluded everywhere, regardless of this list.".to_string()),
+                disclosure: Some("此列表中的应用永不出现在 MCP 感知工具结果（窗口元数据）中。小家伙仍可坐在它们的窗口上。密码字段在任何地方都被排除，与此列表无关。".to_string()),
             }],
         },
     ]
@@ -1503,19 +1500,19 @@ fn caffeinate_section(live: &Live) -> FormSection {
     let mut rows = vec![
         row(
             CAFFEINATE_DISPLAY_ID,
-            "Display",
+            "显示器",
             BoolField::CaffeinateDisplay,
-            "Keeps the display from sleeping.",
+            "让显示器不休眠。",
             live.caffeinate_display,
         ),
         row(
             CAFFEINATE_IDLE_ID,
-            "Idle",
+            "空闲",
             BoolField::CaffeinateIdle,
             if mac {
-                "Keeps the Mac from sleeping when idle."
+                "让 Mac 空闲时不休眠。"
             } else {
-                "Keeps the computer from sleeping when idle."
+                "让电脑空闲时不休眠。"
             },
             live.caffeinate_idle,
         ),
@@ -1523,49 +1520,41 @@ fn caffeinate_section(live: &Live) -> FormSection {
     #[cfg(target_os = "macos")]
     rows.push(row(
         CAFFEINATE_DISK_ID,
-        "Disk",
+        "磁盘",
         BoolField::CaffeinateDisk,
-        "Keeps the disk from sleeping when idle.",
+        "让磁盘空闲时不休眠。",
         live.caffeinate_disk,
     ));
     rows.push(row(
         CAFFEINATE_SYSTEM_ID,
-        "System",
+        "系统",
         BoolField::CaffeinateSystem,
         if mac {
-            "Keeps the Mac from sleeping while on AC power."
+            "让 Mac 在使用交流电源时不休眠。"
         } else if cfg!(target_os = "linux") {
-            "Keeps the computer from suspending or hibernating."
+            "让电脑不挂起或休眠。"
         } else {
-            "Keeps the computer from sleeping. Windows treats it the same as Idle."
+            "让电脑不休眠。Windows 将其与「空闲」同等对待。"
         },
         live.caffeinate_system,
     ));
     rows.push(FormRow::InspectBlock {
         id: CAFFEINATE_COMMAND_ID.to_string(),
-        label: Some("Command".to_string()),
+        label: Some("命令".to_string()),
         help: None,
         disclosure: None,
         status: None,
     });
     FormSection {
-        heading: "Awake".to_string(),
+        heading: "唤醒选项".to_string(),
         serves: None,
         comment: Some(
             if mac {
-                "Fidget can keep your Mac from sleeping. Turn it on with the coffee cup in the \
-                 Chat header, or with Caffeinate in the right-click or tray menu. The flags \
-                 below go to the macOS caffeinate command and pick which kinds of sleep it \
-                 blocks."
+                "Fidget 可以让你的 Mac 不休眠。用聊天标题栏中的咖啡杯打开它，或用右键菜单或托盘菜单中的「保持唤醒」打开。下面的标志传给 macOS caffeinate 命令，决定它阻止哪些种类的休眠。"
             } else if cfg!(target_os = "linux") {
-                "Fidget can keep your computer from sleeping. Turn it on with the coffee cup in \
-                 the Chat header, or with Caffeinate in the right-click or tray menu. The flags \
-                 below pick what Fidget asks systemd-logind and the desktop's screen saver to \
-                 block. Without either, Caffeinate stays off and says why."
+                "Fidget 可以让你的电脑不休眠。用聊天标题栏中的咖啡杯打开它，或用右键菜单或托盘菜单中的「保持唤醒」打开。下面的标志决定 Fidget 请求 systemd-logind 和桌面屏幕保护程序阻止什么。两者都没有时，「保持唤醒」保持关闭并说明原因。"
             } else {
-                "Fidget can keep your computer from sleeping. Turn it on with the coffee cup in \
-                 the Chat header, or with Caffeinate in the right-click or tray menu. The flags \
-                 below pick which power requests Fidget asks Windows for."
+                "Fidget 可以让你的电脑不休眠。用聊天标题栏中的咖啡杯打开它，或用右键菜单或托盘菜单中的「保持唤醒」打开。下面的标志决定 Fidget 向 Windows 请求哪些电源请求。"
             }
             .to_string(),
         ),
@@ -1581,82 +1570,80 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
             TRACE_FRAMES_ID,
             &dev_flags::TRACE_FRAMES,
             BoolField::TraceFrames,
-            "Trace frames",
-            "Prints each frame.",
+            "跟踪帧",
+            "打印每一帧。",
         ),
         flag_row(
             TRACE_HITTEST_ID,
             &dev_flags::TRACE_HITTEST,
             BoolField::TraceHittest,
-            "Trace hit-test",
-            "Prints where each click went.",
+            "跟踪点击判定",
+            "打印每次点击落在哪里。",
         ),
         flag_row(
             TRACE_DIRECTOR_ID,
             &dev_flags::TRACE_DIRECTOR,
             BoolField::TraceDirector,
-            "Trace AI",
-            "Prints each model call.",
+            "跟踪 AI",
+            "打印每次模型调用。",
         ),
         flag_row(
             TRACE_ENGINE_ID,
             &dev_flags::TRACE_ENGINE,
             BoolField::TraceEngine,
-            "Trace Engine",
-            "Prints each change of Behavior or Animation.",
+            "跟踪引擎",
+            "打印行为或动画的每次变化。",
         ),
     ];
 
     let (timeout_label, timeout_frozen, timeout_status) =
-        env_row_parts("Timeout, in seconds", model::TIMEOUT_SECS);
-    let (harness_turn_label, harness_turn_frozen, harness_turn_status) = env_row_parts(
-        "Turn timeout, in seconds",
-        crate::harness::TURN_TIMEOUT_SECS,
-    );
+        env_row_parts("超时（秒）", model::TIMEOUT_SECS);
+    let (harness_turn_label, harness_turn_frozen, harness_turn_status) =
+        env_row_parts("回合超时（秒）", crate::harness::TURN_TIMEOUT_SECS);
     let (max_tokens_label, max_tokens_frozen, max_tokens_status) =
-        env_row_parts("Turn ceiling, in tokens", model::MAX_TOKENS);
+        env_row_parts("回合上限（token）", model::MAX_TOKENS);
     let (effort_label, effort_frozen, effort_status) =
-        env_row_parts("Reasoning effort", model::REASONING_EFFORT);
+        env_row_parts("推理强度", model::REASONING_EFFORT);
     let (auth_retry_label, auth_retry_frozen, auth_retry_status) =
-        env_row_parts("Auth retry, in seconds", crate::harness::AUTH_RETRY_SECS);
+        env_row_parts("认证重试（秒）", crate::harness::AUTH_RETRY_SECS);
     let (mcp_bin_label, mcp_bin_frozen, mcp_bin_status) =
-        env_row_parts("MCP server binary", crate::harness::MCP_BIN);
+        env_row_parts("MCP 服务器程序", crate::harness::MCP_BIN);
     let (harness_cwd_label, harness_cwd_frozen, harness_cwd_status) =
-        env_row_parts("Working directory", crate::harness::CWD);
+        env_row_parts("工作目录", crate::harness::CWD);
     let (hover_delay_label, hover_delay_frozen, hover_delay_status) = env_row_parts(
-        "Hover delay, in milliseconds",
+        "悬停延迟（毫秒）",
         crate::overlay_window::HOVER_DELAY_MS_VAR,
     );
 
     vec![
         FormSection {
-            heading: "Traces".to_string(),
+            heading: "跟踪".to_string(),
             serves: None,
-            comment: Some("Switches for development and testing.".to_string()),
-            disclosure: Some("Development switches print to stderr. Trace frames prints each frame the Engine produces. Trace hit-test prints where each click went (the sprite or click-through). Trace AI prints each model call with its context. Trace Engine prints each change of Behavior or Animation.".to_string()),
+            comment: Some("用于开发和测试的开关。".to_string()),
+            disclosure: Some("开发开关输出到 stderr。跟踪帧打印引擎产生的每一帧。跟踪点击判定打印每次点击落在哪里（角色形象或穿透点击）。跟踪 AI 打印每次模型调用及其上下文。跟踪引擎打印行为或动画的每次变化。".to_string()),
             status: None,
             rows,
         },
         FormSection {
-            heading: "Blank AI".to_string(),
+            heading: "空白 AI".to_string(),
             serves: None,
-            comment: Some("Also for development and testing. Off is the fidget as shipped.".to_string()),
-            disclosure: Some("Blank AI empties the built-in Personality Prompt and the app-level instructions (voice rules, behavior list, reply contract). An Instance Prompt you write still goes out, so a control run can iterate a prompt under Fidget's conditions. The Prompt tab shows those three layers; emptied ones say Empty. Without a contract the fidget says what comes back and plays no Behavior unless that Instance Prompt asks for one. Switching it opens a new session, so no session mixes the two prompts.".to_string()),
+            comment: Some("同样用于开发和测试。关闭即为出厂状态的小家伙。".to_string()),
+            disclosure: Some("空白 AI 会清空内置的性格提示词和应用级指令（语音规则、行为列表、回复契约）。你写的实例提示词仍会发送，所以对照运行可以在 Fidget 的条件下迭代提示词。提示词标签页显示这三层；被清空的会显示「空」。没有契约时，小家伙会说出返回的内容，且不播放任何行为，除非该实例提示词要求一个。切换它会开启新会话，所以没有会话会混用两种提示词。".to_string()),
             status: None,
             rows: vec![flag_row(
                 DIRECTOR_BLANK_ID,
                 &dev_flags::DIRECTOR_BLANK,
                 BoolField::DirectorBlank,
-                "Blank AI",
-                "Built-in prompts emptied. An Instance Prompt still goes out.",
+                "空白 AI",
+                "内置提示词已清空。实例提示词仍会发送。",
             )],
         },
         FormSection {
-            heading: "HTTP limits".to_string(),
+            heading: "HTTP 限制".to_string(),
             serves: None,
-            comment: Some("Also for development and testing. Leave empty for the default.".to_string()),
+            comment: Some("同样用于开发和测试。留空使用默认值。".to_string()),
             disclosure: Some(format!(
-                "Timeout is the Model API hop only: an HTTP request, then fallback to default behavior. Leave empty for {} seconds (the default), remote or local. A Harness turn's timeout is the row under Harness attachment. Turn ceiling is the HTTP endpoint's alone, and it is a safeguard against a model that will not stop rather than a reply length: it does not vary by what woke the fidget or by where the server runs, and an endpoint seen to mark its thinking is given room to think instead. A Harness decides its own reply length. Reasoning effort is one value for the Completer in use. Leave it empty to leave effort unset: HTTP omits the field, and a Harness does not call session/set_config_option. The picker lists low, medium, and high. Other typed values are sent as written. On a Harness the value is set on thought_level, or on model_config if that is what the Harness lists.",
+                "超时仅针对 Model API 这一跳：一次 HTTP 请求，然后回退到默认行为。留空使用 {} 秒（默认值），无论远程还是本地。Harness 回合的超时是「Harness 连接」下的一行。回合上限仅针对 HTTP 端点，它是防止模型停不下来的保险，而不是回复长度：它不随唤醒小家伙的原因或服务器运行位置而变化，而被发现会标记思考的端点会获得思考空间。Harness 自己决定回复长度。推理强度是当前补全器的一个值。留空则不设置强度：HTTP 会省略该字段，Harness 不会调用 session/set_config_option。选择器列出 low、medium 和 high。其他输入值按原样发送。在 Harness 上，该值设置在 thought_level 上，或在 Harness 列出的 model_config 上。",
                 model::TIMEOUT.as_secs()
             )),
             status: None,
@@ -1668,7 +1655,7 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
                     writes: TextField::DirectorTimeoutSecs,
                     frozen: timeout_frozen,
                     batched: false,
-                    help: Some("Model API hop. Expiry falls back to default behavior.".to_string()),
+                    help: Some("Model API 这一跳。超时后回退到默认行为。".to_string()),
                     disclosure: None,
                     status: timeout_status,
                 },
@@ -1679,15 +1666,15 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
                     writes: TextField::DirectorMaxTokens,
                     frozen: max_tokens_frozen,
                     batched: false,
-                    help: Some("A runaway guard, not a reply length. HTTP endpoint only.".to_string()),
+                    help: Some("失控保险，不是回复长度。仅 HTTP 端点。".to_string()),
                     disclosure: None,
                     status: max_tokens_status,
                 },
                 FormRow::Composite {
                     id: "reasoning_effort_pick".to_string(),
                     help: Some(match effort_frozen {
-                        true => "Off, for the same reason the field beside it is.".to_string(),
-                        false => "Fills in the field beside it. Any value the server takes can be typed there.".to_string(),
+                        true => "已关闭，原因与旁边字段相同。".to_string(),
+                        false => "填入旁边字段。也可以在那里输入服务器接受的任何值。".to_string(),
                     }),
                     disclosure: None,
                     controls: vec![CompositeControl::Popup {
@@ -1707,18 +1694,18 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
                     writes: TextField::DirectorReasoningEffort,
                     frozen: effort_frozen,
                     batched: false,
-                    help: Some("Leave blank to omit effort. A typed value is sent as written to the Completer in use.".to_string()),
+                    help: Some("留空则省略强度。输入的值按原样发送给当前补全器。".to_string()),
                     disclosure: None,
                     status: effort_status,
                 },
             ],
         },
         FormSection {
-            heading: "Harness attachment".to_string(),
+            heading: "Harness 连接".to_string(),
             serves: None,
-            comment: Some("Also for development and testing. Leave empty for the default.".to_string()),
+            comment: Some("同样用于开发和测试。留空使用默认值。".to_string()),
             disclosure: Some(format!(
-                "Turn timeout: how long a session/prompt may run before session/cancel, not counting the time it waits on you to answer an ask, and started over once you answer. Leave empty for {} seconds (the default). Auth retry: how long a Harness that has not signed in is left alone before session/new is tried again. MCP server binary: the stdio MCP server handed to the Harness session. A path that is not a file falls back to the default (beside the app, or this app as its own MCP server). Working directory: the directory the Harness treats as the project, and where it finds the MCP servers you configured for that project. Session file and Action Log stay in the data folder.",
+                "回合超时：session/prompt 在 session/cancel 前可运行多久，不计等待你回答询问的时间，你回答后重新计时。留空使用 {} 秒（默认值）。认证重试：未登录的 Harness 在再次尝试 session/new 前被放着不管多久。MCP 服务器程序：交给 Harness 会话的 stdio MCP 服务器。不是文件的路径会回退到默认值（应用旁边，或本应用作为自己的 MCP 服务器）。工作目录：Harness 视为项目的目录，也是它找到你为该项目配置的 MCP 服务器的地方。会话文件和操作日志留在数据文件夹中。",
                 crate::harness::TURN_TIMEOUT.as_secs()
             )),
             status: None,
@@ -1730,7 +1717,7 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
                     writes: TextField::HarnessTurnTimeoutSecs,
                     frozen: harness_turn_frozen,
                     batched: false,
-                    help: Some("Harness session/prompt. Expiry cancels the turn.".to_string()),
+                    help: Some("Harness session/prompt。超时取消回合。".to_string()),
                     disclosure: None,
                     status: harness_turn_status,
                 },
@@ -1741,18 +1728,18 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
                     writes: TextField::HarnessAuthRetrySecs,
                     frozen: auth_retry_frozen,
                     batched: false,
-                    help: Some("How long before retrying session/new.".to_string()),
+                    help: Some("多久后重试 session/new。".to_string()),
                     disclosure: None,
                     status: auth_retry_status,
                 },
                 FormRow::TextField {
                     id: MCP_BIN_ID.to_string(),
                     label: Some(mcp_bin_label),
-                    placeholder: "beside the app, or this app as its own MCP server".to_string(),
+                    placeholder: "应用旁边，或本应用作为自己的 MCP 服务器".to_string(),
                     writes: TextField::McpBin,
                     frozen: mcp_bin_frozen,
                     batched: false,
-                    help: Some("The stdio MCP server for the Harness.".to_string()),
+                    help: Some("供 Harness 使用的 stdio MCP 服务器。".to_string()),
                     disclosure: None,
                     status: mcp_bin_status,
                 },
@@ -1763,18 +1750,18 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
                     writes: TextField::HarnessCwd,
                     frozen: harness_cwd_frozen,
                     batched: false,
-                    help: Some("The directory the Harness treats as the project, and where it finds the MCP servers you configured for that project. Session file and Action Log stay in the data folder.".to_string()),
+                    help: Some("Harness 视为项目的目录，也是它找到你为该项目配置的 MCP 服务器的地方。会话文件和操作日志留在数据文件夹中。".to_string()),
                     disclosure: None,
                     status: harness_cwd_status,
                 },
             ],
         },
         FormSection {
-            heading: "Quick message".to_string(),
+            heading: "快捷消息".to_string(),
             serves: None,
-            comment: Some("Also for development and testing. Leave empty for the default.".to_string()),
+            comment: Some("同样用于开发和测试。留空使用默认值。".to_string()),
             disclosure: Some(format!(
-                "Hover delay: how long the pointer rests on the Character before the quick message opens. Leave empty for {} milliseconds (the default). A change applies to the next hover.",
+                "悬停延迟：指针在角色上停留多久后快捷消息打开。留空使用 {} 毫秒（默认值）。更改对下一次悬停生效。",
                 crate::overlay_window::hover_delay_placeholder()
             )),
             status: None,
@@ -1785,19 +1772,19 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
                 writes: TextField::HoverDelayMs,
                 frozen: hover_delay_frozen,
                 batched: false,
-                help: Some("How long to rest on the Character before the quick message opens.".to_string()),
+                help: Some("在角色上停留多久后快捷消息打开。".to_string()),
                 disclosure: None,
                 status: hover_delay_status,
             }],
         },
         FormSection {
-            heading: "Action Log".to_string(),
+            heading: "操作日志".to_string(),
             serves: None,
             comment: Some(
-                "Also for development and testing. Opens the log of Harness actions.".to_string(),
+                "同样用于开发和测试。打开 Harness 操作日志。".to_string(),
             ),
             disclosure: Some(
-                "The Action Log is one JSON line per Harness action. Open in editor hands the current file to the system editor. Rotated copies stay beside it.".to_string(),
+                "操作日志中每个 Harness 操作占一行 JSON。在编辑器中打开会把当前文件交给系统编辑器。轮换的副本留在它旁边。".to_string(),
             ),
             status: None,
             rows: vec![FormRow::Composite {
@@ -1806,7 +1793,7 @@ fn development_sections(live: &Live) -> Vec<FormSection> {
                 disclosure: None,
                 controls: vec![CompositeControl::Button {
                     id: ACTION_LOG_OPEN_ID.to_string(),
-                    label: "Open in editor".to_string(),
+                    label: "在编辑器中打开".to_string(),
                     frozen: false,
                 }],
             }],
@@ -1877,11 +1864,11 @@ pub fn describe() -> FormDescription {
 pub fn describe_with(live: &Live) -> FormDescription {
     let tabs = vec![
         FormTab {
-            title: "Presence".to_string(),
+            title: "在场".to_string(),
             sections: presence_sections(live.bundled),
         },
         FormTab {
-            title: "Character".to_string(),
+            title: "角色".to_string(),
             sections: character_sections(live),
         },
         FormTab {
@@ -1889,19 +1876,19 @@ pub fn describe_with(live: &Live) -> FormDescription {
             sections: director_sections(live),
         },
         FormTab {
-            title: "Chat".to_string(),
+            title: "聊天".to_string(),
             sections: chat_sections(),
         },
         FormTab {
-            title: "Privacy".to_string(),
+            title: "隐私".to_string(),
             sections: privacy_sections(live),
         },
         FormTab {
-            title: "Caffeinate".to_string(),
+            title: "保持唤醒".to_string(),
             sections: vec![caffeinate_section(live)],
         },
         FormTab {
-            title: "Development".to_string(),
+            title: "开发".to_string(),
             sections: development_sections(live),
         },
     ];
@@ -1928,7 +1915,7 @@ pub(crate) mod tests {
     /// `consent::process_listed_as` names the responsible parent, which changes
     /// with whoever launched the test.
     const FIXTURE_CONSENT_INTRO: &str =
-        "Checking a box asks macOS for the permission. macOS lists this app as Fidget, under Privacy & Security.";
+        "勾选复选框会向 macOS 请求权限。macOS 将此应用列为 Fidget，位于「隐私与安全性」下。";
 
     /// A path, because `paths::data_dir` answers with this machine's
     /// Application Support and a fixture compared byte for byte cannot hold
@@ -1943,11 +1930,11 @@ pub(crate) mod tests {
     /// consent rows, and Windows drops one. Only macOS draws Disk on the
     /// Caffeinate tab. Each tab pins where it builds the same.
     #[cfg(target_os = "linux")]
-    const UNPINNED_TABS: &[&str] = &["Presence", "Privacy", "Caffeinate"];
+    const UNPINNED_TABS: &[&str] = &["在场", "隐私", "保持唤醒"];
     /// Windows builds Privacy without the Input Monitoring row: the grant is
     /// macOS's. Its Caffeinate tab has no Disk row.
     #[cfg(target_os = "windows")]
-    const UNPINNED_TABS: &[&str] = &["Privacy", "Caffeinate"];
+    const UNPINNED_TABS: &[&str] = &["隐私", "保持唤醒"];
     #[cfg(target_os = "macos")]
     const UNPINNED_TABS: &[&str] = &[];
 
@@ -1955,12 +1942,12 @@ pub(crate) mod tests {
         describe_with(live)
             .tabs
             .into_iter()
-            .find(|tab| tab.title == "Caffeinate")
-            .expect("Caffeinate")
+            .find(|tab| tab.title == "保持唤醒")
+            .expect("保持唤醒")
             .sections
             .into_iter()
-            .find(|section| section.heading == "Awake")
-            .expect("Awake")
+            .find(|section| section.heading == "唤醒选项")
+            .expect("唤醒选项")
             .rows
             .into_iter()
             .filter_map(|row| match row {
@@ -2300,28 +2287,28 @@ pub(crate) mod tests {
         assert_eq!(placed, headings.len(), "a heading is on two tabs");
 
         let mut expected = vec![
-            "Appearance",
-            "Blank AI",
-            "Character",
-            "Model / API",
-            "HTTP limits",
-            "AI source",
+            "外观",
+            "空白 AI",
+            "角色",
+            "模型 / API",
+            "HTTP 限制",
+            "AI 来源",
             "AI",
-            "BYO - Point existing Harness at Fidget",
-            "Do Not Disturb",
+            "BYO - 把已有 Harness 指向 Fidget",
+            "勿扰模式",
             "Harness",
-            "Excluded applications",
-            "Harness attachment",
-            "Hide",
-            "Instances",
-            "Last user turn",
-            "Language",
-            "Launch",
-            "Action Log",
-            "Quick message",
-            "Traces",
-            "What the fidget can see",
-            "Awake",
+            "排除的应用",
+            "Harness 连接",
+            "隐藏",
+            "实例",
+            "上一轮用户输入",
+            "语言",
+            "启动",
+            "操作日志",
+            "快捷消息",
+            "跟踪",
+            "小家伙能看到什么",
+            "唤醒选项",
         ];
         expected.sort_unstable();
         assert_eq!(headings, expected);
@@ -2347,15 +2334,7 @@ pub(crate) mod tests {
             .iter()
             .map(|tab| tab.title.as_str())
             .collect();
-        let expected = vec![
-            "Presence",
-            "Character",
-            "AI",
-            "Chat",
-            "Privacy",
-            "Caffeinate",
-            "Development",
-        ];
+        let expected = vec!["在场", "角色", "AI", "聊天", "隐私", "保持唤醒", "开发"];
         assert_eq!(titles, expected);
         for tab in &description.tabs {
             assert!(!tab.sections.is_empty(), "{} has no section", tab.title);
@@ -2367,7 +2346,7 @@ pub(crate) mod tests {
         let description = describe();
         let launch_section = description
             .sections()
-            .find(|s| s.heading == "Launch")
+            .find(|s| s.heading == "启动")
             .expect("Launch section exists");
 
         let launch_row = launch_section
@@ -2380,7 +2359,7 @@ pub(crate) mod tests {
             FormRow::Checkbox { frozen, label, .. } => {
                 assert!(*frozen, "Launch at login stays frozen for a checkout");
                 assert!(
-                    label.contains("unimplemented"),
+                    label.contains("未实现"),
                     "Launch checkbox must be labeled unimplemented"
                 );
             }
@@ -2395,7 +2374,7 @@ pub(crate) mod tests {
         let description = describe_with(&live);
         let launch_row = description
             .sections()
-            .find(|s| s.heading == "Launch")
+            .find(|s| s.heading == "启动")
             .expect("Launch section exists")
             .rows
             .iter()
@@ -2405,7 +2384,7 @@ pub(crate) mod tests {
         match launch_row {
             FormRow::Checkbox { frozen, label, .. } => {
                 assert!(!*frozen, "a bundle can turn launch at login on");
-                assert_eq!(label, "Launch at login");
+                assert_eq!(label, "登录时启动");
             }
             _ => panic!("Launch row must be a checkbox"),
         }
@@ -2527,7 +2506,7 @@ pub(crate) mod tests {
                     let status =
                         status.unwrap_or_else(|| panic!("{id} must have status when frozen"));
                     assert!(
-                        status.contains("Overridden by env"),
+                        status.contains("已被环境变量覆盖"),
                         "{id} status must say it is overridden, not {status:?}"
                     );
                     assert!(
@@ -2596,7 +2575,7 @@ pub(crate) mod tests {
         let description = describe();
         let http_section = description
             .sections()
-            .find(|s| s.heading == "Model / API")
+            .find(|s| s.heading == "模型 / API")
             .expect("Model / API section");
 
         assert_eq!(http_section.rows.len(), 6);
@@ -2700,11 +2679,11 @@ pub(crate) mod tests {
             serves,
             [
                 ("AI", None),
-                ("AI source", None),
+                ("AI 来源", None),
                 (HARNESS_HEADING, Some(AiSource::Harness)),
-                ("Model / API", Some(AiSource::ModelApi)),
+                ("模型 / API", Some(AiSource::ModelApi)),
                 (BYO_HEADING, None),
-                ("Last user turn", None),
+                ("上一轮用户输入", None),
             ]
         );
     }
@@ -2761,7 +2740,7 @@ pub(crate) mod tests {
         let description = describe();
         let section = description
             .sections()
-            .find(|s| s.heading == "Do Not Disturb")
+            .find(|s| s.heading == "勿扰模式")
             .expect("Do Not Disturb section");
 
         assert_eq!(section.rows.len(), 2);
@@ -2780,7 +2759,7 @@ pub(crate) mod tests {
         let description = describe();
         let character = description
             .sections()
-            .find(|s| s.heading == "Character")
+            .find(|s| s.heading == "角色")
             .expect("Character section");
 
         assert_eq!(character.rows.len(), 1);
@@ -2832,7 +2811,7 @@ pub(crate) mod tests {
         let description = describe();
         let instances = description
             .sections()
-            .find(|s| s.heading == "Instances")
+            .find(|s| s.heading == "实例")
             .expect("Instances section");
 
         assert_eq!(instances.rows.len(), 2);
@@ -2853,7 +2832,7 @@ pub(crate) mod tests {
         let tab = description
             .tabs
             .iter()
-            .find(|tab| tab.title == "Character")
+            .find(|tab| tab.title == "角色")
             .expect("the Character tab exists");
 
         for section in &tab.sections {
@@ -2878,7 +2857,7 @@ pub(crate) mod tests {
         let description = describe();
         let excluded = description
             .sections()
-            .find(|s| s.heading == "Excluded applications")
+            .find(|s| s.heading == "排除的应用")
             .expect("Excluded applications section");
 
         assert_eq!(excluded.rows.len(), 1);
@@ -2915,13 +2894,13 @@ pub(crate) mod tests {
 
         assert!(has_help("AI", DIRECTOR_ID));
         assert!(has_help("AI", PROACTIVE_ID));
-        assert!(has_help("AI source", HARNESS_STATE_ID));
+        assert!(has_help("AI 来源", HARNESS_STATE_ID));
         assert!(has_help(BYO_HEADING, BYO_SNIPPET_ID));
         assert!(has_help(BYO_HEADING, BYO_STEPS_ID));
-        assert!(has_help("Last user turn", PAYLOAD_ID));
-        assert!(has_help("Do Not Disturb", DND_ID));
-        assert!(has_help("Do Not Disturb", SOUND_ID));
-        assert!(has_help("Excluded applications", EXCLUDED_ID));
+        assert!(has_help("上一轮用户输入", PAYLOAD_ID));
+        assert!(has_help("勿扰模式", DND_ID));
+        assert!(has_help("勿扰模式", SOUND_ID));
+        assert!(has_help("排除的应用", EXCLUDED_ID));
     }
 
     /// A button is the one control still reached by name, so it is the one
@@ -2981,7 +2960,7 @@ pub(crate) mod tests {
         let description = describe();
         let consent = description
             .sections()
-            .find(|s| s.heading == "What the fidget can see")
+            .find(|s| s.heading == "小家伙能看到什么")
             .expect("Consent section exists");
 
         #[cfg(target_os = "macos")]
@@ -2992,7 +2971,7 @@ pub(crate) mod tests {
                 consent
                     .comment
                     .as_ref()
-                    .is_some_and(|c| { c.contains(&listed) && c.contains("Privacy & Security") }),
+                    .is_some_and(|c| { c.contains(&listed) && c.contains("隐私与安全性") }),
                 "Consent section has to name the TCC row ({listed}), got {:?}",
                 consent.comment
             );
@@ -3015,7 +2994,7 @@ pub(crate) mod tests {
 
             match accessibility {
                 FormRow::Checkbox { label, help, .. } => {
-                    assert_eq!(label, "Accessibility");
+                    assert_eq!(label, "辅助功能");
                     assert!(
                         help.as_ref().is_some_and(|h| h.contains("Dock")),
                         "Accessibility help should mention Dock"
@@ -3031,11 +3010,11 @@ pub(crate) mod tests {
                     disclosure,
                     ..
                 } => {
-                    assert_eq!(label, "Window and application names");
-                    assert_eq!(help.as_deref(), Some("Requires macOS Screen Recording."));
+                    assert_eq!(label, "窗口与应用名称");
+                    assert_eq!(help.as_deref(), Some("需要 macOS 屏幕录制权限。"));
                     assert_eq!(
                         disclosure.as_deref(),
-                        Some("macOS Screen Recording lets your fidget read window titles. Fidget does not capture the screen. One switch covers titles and application names alike, so with it off fidget knows where the windows are and not what they are; the sprite lands on them either way. With it on, list_windows, describe_screen and the readonly MCP resource report the owning application and the title.")
+                        Some("macOS 屏幕录制权限让你的小家伙读取窗口标题。Fidget 不会捕获屏幕。一个开关同时覆盖标题和应用名称，所以关闭时小家伙知道窗口在哪里、但不知道它们是什么；无论开关如何，角色形象都会落在窗口上。开启后，list_windows、describe_screen 和只读 MCP 资源会报告所属应用和标题。")
                     );
                 }
                 _ => panic!("Window names row must be a checkbox"),
@@ -3064,16 +3043,16 @@ pub(crate) mod tests {
                 FormRow::Checkbox {
                     label, disclosure, ..
                 } => {
-                    assert_eq!(label, "Input Monitoring");
+                    assert_eq!(label, "输入监控");
                     let disclosure = disclosure
                         .as_ref()
                         .expect("the row explains the grant before it is asked for (#721)");
                     assert!(
-                        disclosure.contains("mouse"),
+                        disclosure.contains("鼠标"),
                         "the disclosure has to say the tap is mouse-only, got {disclosure:?}"
                     );
                     assert!(
-                        disclosure.contains("keyboard"),
+                        disclosure.contains("键盘"),
                         "the disclosure has to say the tap cannot see the keyboard, got {disclosure:?}"
                     );
                 }
@@ -3093,7 +3072,7 @@ pub(crate) mod tests {
                 .as_ref()
                 .expect("Non-macOS section has prose when rows are omitted");
             assert!(
-                !comment.contains("Accessibility"),
+                !comment.contains("辅助功能"),
                 "Non-macOS prose must not use TCC vocabulary, got {comment:?}"
             );
             assert!(
@@ -3101,7 +3080,7 @@ pub(crate) mod tests {
                 "Non-macOS prose must not use TCC vocabulary, got {comment:?}"
             );
             assert!(
-                !comment.contains("Privacy & Security"),
+                !comment.contains("隐私与安全性"),
                 "Non-macOS prose must not use TCC vocabulary, got {comment:?}"
             );
 
@@ -3117,7 +3096,7 @@ pub(crate) mod tests {
                     .expect("PortalScreenCast checkbox exists");
 
                 assert!(
-                    matches!(portal_screencast, FormRow::Checkbox { label, .. } if label == "Window and application names"),
+                    matches!(portal_screencast, FormRow::Checkbox { label, .. } if label == "窗口与应用名称"),
                     "Linux ScreenCast checkbox label must name what it buys, got {:?}",
                     portal_screencast
                 );
@@ -3127,7 +3106,7 @@ pub(crate) mod tests {
                     "Linux prose must mention the portal, got {comment:?}"
                 );
                 assert!(
-                    comment.contains("window") || comment.contains("Window"),
+                    comment.contains("窗口") || comment.contains("窗口"),
                     "Linux prose must name what is read without a grant, got {comment:?}"
                 );
             }
@@ -3147,7 +3126,7 @@ pub(crate) mod tests {
         description
             .tabs
             .iter()
-            .find(|tab| tab.title == "Development")
+            .find(|tab| tab.title == "开发")
             .expect("the Development tab exists")
     }
 
@@ -3173,7 +3152,7 @@ pub(crate) mod tests {
                 .as_ref()
                 .unwrap_or_else(|| panic!("{} carries no warning", section.heading));
             assert!(
-                warning.contains("for development and testing"),
+                warning.contains("用于开发和测试"),
                 "{} has to say what its rows are for, got {warning:?}",
                 section.heading
             );
@@ -3349,11 +3328,11 @@ pub(crate) mod tests {
             "the disclosure must say which brain this row budgets, got {disclosure:?}"
         );
         assert!(
-            disclosure.contains("Leave empty"),
+            disclosure.contains("留空"),
             "empty-field copy has to name what the user does, not Blank, got {disclosure:?}"
         );
         assert!(
-            disclosure.contains("fallback to default behavior"),
+            disclosure.contains("回退到默认行为"),
             "expiry has to be user terms, not Static, got {disclosure:?}"
         );
         assert!(
@@ -3394,7 +3373,7 @@ pub(crate) mod tests {
             .expect("the Harness turn-timeout row carries help");
 
         assert!(
-            help.contains("cancel"),
+            help.contains("取消"),
             "the help has to say what expiry does, got {help:?}"
         );
 
@@ -3413,7 +3392,7 @@ pub(crate) mod tests {
             .expect("the Harness section carries disclosure");
 
         assert!(
-            disclosure.contains("Leave empty"),
+            disclosure.contains("留空"),
             "empty-field copy has to name what the user does, not Blank, got {disclosure:?}"
         );
         assert!(
@@ -3462,7 +3441,7 @@ pub(crate) mod tests {
                 (
                     "2500".to_string(),
                     true,
-                    Some("Overridden by env: FIDGET_HOVER_DELAY_MS".to_string())
+                    Some("已被环境变量覆盖：FIDGET_HOVER_DELAY_MS".to_string())
                 )
             );
         });
@@ -3507,7 +3486,7 @@ pub(crate) mod tests {
             let section = development_tab(&description)
                 .sections
                 .iter()
-                .find(|section| section.heading == "HTTP limits")
+                .find(|section| section.heading == "HTTP 限制")
                 .expect("the HTTP limits section exists");
             let ids: Vec<&str> = section.rows.iter().filter_map(row_id).collect();
             assert!(
@@ -3549,7 +3528,7 @@ pub(crate) mod tests {
         }
         assert_eq!(
             effort_options(),
-            vec!["Custom", "low", "medium", "high"],
+            vec!["自定义", "low", "medium", "high"],
             "only the three levels every documented host takes (#638)"
         );
         for off_list in ["", "max", "xhigh", "banana"] {
@@ -3671,7 +3650,7 @@ pub(crate) mod tests {
             assert!(frozen, "the variable owns the pick as well as the field");
             assert!(description.frozen(DIRECTOR_BASE_URL_PICK_ID));
             assert!(
-                help.contains("Off"),
+                help.contains("已关闭"),
                 "the help must say the picker is off, not {help:?}"
             );
             let (_label, _, status) = described_row(&description, DIRECTOR_BASE_URL_ID);
@@ -3692,7 +3671,7 @@ pub(crate) mod tests {
             assert!(!frozen);
             assert!(!description.frozen(DIRECTOR_BASE_URL_PICK_ID));
             assert!(
-                help.contains("typed"),
+                help.contains("输入"),
                 "the help must keep saying a custom endpoint is typeable, not {help:?}"
             );
         });
@@ -3701,7 +3680,7 @@ pub(crate) mod tests {
     fn source_section(description: &FormDescription) -> &FormSection {
         description
             .sections()
-            .find(|section| section.heading == "AI source")
+            .find(|section| section.heading == "AI 来源")
             .expect("the AI source section exists")
     }
 
@@ -3752,7 +3731,7 @@ pub(crate) mod tests {
                     "Harness · pi",
                     "Harness · antigravity",
                     "Harness · muse",
-                    "Harness · Custom"
+                    "Harness · 自定义"
                 ]
             );
             assert_eq!(
@@ -3874,7 +3853,7 @@ pub(crate) mod tests {
                 !lower.contains("every pick takes effect") && !lower.contains("blur commits"),
                 "got {copy:?}"
             );
-            assert!(lower.contains("apply"), "got {copy:?}");
+            assert!(lower.contains("应用"), "got {copy:?}");
             let description = describe();
             assert!(description.batched(HARNESS_ID));
             assert!(description.batched(HARNESS_COMMAND_ID));
@@ -4038,7 +4017,7 @@ pub(crate) mod tests {
             })
             .unwrap_or_default();
         assert!(
-            help.contains("launch"),
+            help.contains("启动"),
             "the snippet's help must date the snippet, got {help:?}"
         );
     }

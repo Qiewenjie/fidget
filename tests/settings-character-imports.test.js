@@ -35,7 +35,7 @@ test("both import buttons match the New button, the warning sits below them, and
   async function run() {
     console.log("__PROBE_READY__");
     await ready("settings-refresh");
-    [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Character").click();
+    [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "角色").click();
     await settle();
     const imports = document.querySelector(".set-character-imports");
     const [importButton, folderButton] = imports.querySelectorAll(".set-controls button");
@@ -68,10 +68,10 @@ test("both import buttons match the New button, the warning sits below them, and
   const html = readFileSync(join(SRC, "settings.html"), "utf8").replace("<head>", `<head>${stub}`);
   const seen = await probePage(html, { args: ["--window-size=760,900"] });
   assert.equal(seen.error, undefined, seen.error);
-  assert.equal(seen.heading, "Character Imports");
-  assert.equal(seen.label, "Import from zip");
+  assert.equal(seen.heading, "导入的角色");
+  assert.equal(seen.label, "从 ZIP 导入");
   assert.equal(seen.importHeight, seen.newHeight, "same height as the New button");
-  assert.equal(seen.folderLabel, "Import from folder");
+  assert.equal(seen.folderLabel, "从文件夹导入");
   assert.equal(seen.folderHeight, seen.newHeight, "the folder button matches too");
   assert.ok(seen.sameRow, "the two import buttons sit side by side");
   assert.ok(seen.folderFits, "the folder label is not clipped");

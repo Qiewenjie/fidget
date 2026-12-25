@@ -92,7 +92,7 @@ function createView(id) {
   const more = document.createElement("button");
   more.type = "button";
   more.className = "bubble-more";
-  more.textContent = "Open chat";
+  more.textContent = "打开聊天";
   // The overlay's own pointer listeners report a press to the Engine, which
   // answers a click on the art with a Poke. This press is on a control, not on
   // the Character, so it stops here.
@@ -207,7 +207,7 @@ function createView(id) {
       ctx.font = "14px system-ui, sans-serif";
       const { lines, truncated } = wrapText(text, 260, ctx.measureText.bind(ctx));
       view.bubbleContent.textContent = lines.join("\n");
-      more.textContent = "Open chat";
+      more.textContent = "打开聊天";
       bubble.removeAttribute("data-ask");
       // Set before `show`, which measures the bubble to place it: the control
       // is part of what it measures.
@@ -220,9 +220,9 @@ function createView(id) {
     // still opens Chat.
     showAsk() {
       view.bubbleContent.textContent = clickableOffArt
-        ? "Question for you in the "
-        : "Question for you in the chat";
-      more.textContent = "chat";
+        ? "聊天里有个问题等你："
+        : "聊天里有个问题等你";
+      more.textContent = "打开聊天";
       bubble.setAttribute("data-ask", "");
       bubble.toggleAttribute("data-more", clickableOffArt);
       show("speech");
@@ -536,7 +536,7 @@ function attachQuickMessage(view, id) {
   // On macOS, WebKit autocorrects a spellchecked field, and its correction
   // panel takes the next Escape for itself, so Escape would not reach the pill.
   field.spellcheck = false;
-  field.setAttribute("aria-label", "Quick message");
+  field.setAttribute("aria-label", "快捷消息");
   // Only where a click off the art lands. Elsewhere the hint stays text.
   // A muted hint whose last words are the control, as the ask bubble does.
   let link = null;
@@ -547,7 +547,7 @@ function attachQuickMessage(view, id) {
     const openChat = document.createElement("button");
     openChat.type = "button";
     openChat.className = "quick-message-open";
-    openChat.textContent = "Open chat";
+    openChat.textContent = "打开聊天";
     const swallow = (event) => event.stopPropagation();
     openChat.addEventListener("pointerdown", swallow);
     openChat.addEventListener("pointerup", swallow);
@@ -563,7 +563,7 @@ function attachQuickMessage(view, id) {
   const send = document.createElement("button");
   send.type = "button";
   send.className = "quick-message-send";
-  send.setAttribute("aria-label", "Send");
+  send.setAttribute("aria-label", "发送");
   send.disabled = true;
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   icon.setAttribute("viewBox", "0 0 12 12");
@@ -839,15 +839,6 @@ function drawView(view, now) {
   view.sprite.dataset.animation = latest.animation;
   view.sprite.dataset.frameIndex = latest.frame_index;
   view.sprite.style.visibility = "visible";
-  const cs = getComputedStyle(view.sprite);
-  const r = view.sprite.getBoundingClientRect();
-  traceBubble(
-    `draw-debug visible=${latest.visible} fade=${latest.fade_ms} opacity=${cs.opacity} ` +
-      `visibility=${cs.visibility} rect=${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} ` +
-      `natural=${view.sprite.naturalWidth}x${view.sprite.naturalHeight} complete=${view.sprite.complete} ` +
-      `srcLen=${(view.sprite.src || "").length} srcHead=${(view.sprite.src || "").slice(0, 30)} ` +
-      `dpr=${window.devicePixelRatio} inner=${window.innerWidth}x${window.innerHeight}`,
-  );
 }
 
 // The Shell holds a launch sprite's drop until the overlay under it shows its
@@ -1037,10 +1028,7 @@ async function start() {
     console.error("overlay_hit_tests_hotspots", err);
   }
   try {
-    if (await window.__TAURI__.core.invoke("overlay_traces_cadence")) {
-      cadence = [];
-    }
-    document.body.style.background = "rgba(255,0,0,0.35)";
+    if (await window.__TAURI__.core.invoke("overlay_traces_cadence")) cadence = [];
   } catch (err) {
     console.error("overlay_traces_cadence", err);
   }

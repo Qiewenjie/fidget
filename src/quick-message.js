@@ -4,9 +4,9 @@
 import { placeBubble } from "./bubble.js";
 import { canAnswer, composerPlaceholder } from "./chat-connect.js";
 
-const CONNECT_PROMPT = "Connect an AI to talk to me";
+const CONNECT_PROMPT = "连接一个 AI 来和我聊天";
 // Shorter than the prompt, so the hint and Open chat fit on one line.
-export const CONNECT_HINT = "No AI connected yet.";
+export const CONNECT_HINT = "还没有连接 AI。";
 
 // Every unavailable state is fixed in Chat's landing, so the pill links there.
 // A Harness still starting clears on its own and keeps Chat's sentence.
@@ -15,7 +15,7 @@ export function quickMessageConnects(opening) {
 }
 
 export function quickMessagePrompt(opening) {
-  if (canAnswer(opening)) return "talk to me";
+  if (canAnswer(opening)) return "和我聊聊";
   if (quickMessageConnects(opening)) return CONNECT_PROMPT;
   return composerPlaceholder(opening);
 }
@@ -30,7 +30,7 @@ export function applyQuickMessageGate({ field, send, link, machine }, opening) {
   field.disabled = !ready;
   send.disabled = !ready;
   field.placeholder = quickMessagePrompt(opening);
-  field.setAttribute("aria-label", ready ? "Quick message" : field.placeholder);
+  field.setAttribute("aria-label", ready ? "快捷消息" : field.placeholder);
   if (link) link.hidden = !quickMessageConnects(opening);
   // A disabled Send beside the link would read as a second, dead control.
   send.hidden = Boolean(link) && !link.hidden;

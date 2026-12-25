@@ -2,18 +2,18 @@
 // Local clock stamps for Chat turns. Split from chat.js, which reads
 // `window.__TAURI__` at import, so node can load this.
 const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
+  "1月",
+  "2月",
+  "3月",
+  "4月",
+  "5月",
+  "6月",
+  "7月",
+  "8月",
+  "9月",
+  "10月",
+  "11月",
+  "12月",
 ];
 
 function pad2(n) {
@@ -25,7 +25,7 @@ function localHm(at) {
 }
 
 function dayMonth(at) {
-  return `${at.getDate()} ${MONTHS[at.getMonth()]}`;
+  return `${MONTHS[at.getMonth()]}${at.getDate()}日`;
 }
 
 function sameLocalDay(a, b) {
@@ -44,6 +44,6 @@ export function stampWhen(at, previousAt) {
   return {
     label: dayChanged ? `${dayMonth(at)} ${time}` : time,
     datetime: at.toISOString(),
-    title: `${dayMonth(at)} ${at.getFullYear()}, ${time}:${pad2(at.getSeconds())}`,
+    title: `${at.getFullYear()}年${dayMonth(at)} ${time}:${pad2(at.getSeconds())}`,
   };
 }

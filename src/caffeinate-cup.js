@@ -10,7 +10,7 @@ export function cupModel(field) {
   return {
     disabled,
     on,
-    title: field.reason || "keep my computer awake",
-    label: on ? "caffeinated" : null,
+    title: field.reason || "让电脑保持唤醒",
+    label: on ? "保持唤醒中" : null,
   };
 }

@@ -90,7 +90,7 @@ pub(super) fn switch_instance(
             live,
             settings,
             config.configured,
-            "the Character changed",
+            "角色已更换",
             frame_loop::HarnessSession::Keep,
         );
         live.recent.clear();
@@ -551,10 +551,10 @@ fn load_from(
     // typo in the name, and every Character failing to load is a broken build.
     Err(match wanted {
         Some(wanted) => format!(
-            "no Character Package named {} loaded. Fidget looked in: {looked_in}",
+            "没有名为 {} 的角色包被加载。Fidget 查找了：{looked_in}",
             wanted.to_string_lossy()
         ),
-        None => format!("no Character Package loaded. Fidget looked in: {looked_in}"),
+        None => format!("没有角色包被加载。Fidget 查找了：{looked_in}"),
     })
 }
 

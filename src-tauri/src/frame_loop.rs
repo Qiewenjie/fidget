@@ -403,7 +403,7 @@ pub(crate) fn run_frame_loop(
             inspect,
         } = director_run;
         // Set on a first connection, cleared by the first successful wake or a lost
-        // configuration, so "something can answer now" waits for a Harness that
+        // configuration, so "现在有东西可以应答了" waits for a Harness that
         // actually spawned.
         let mut pending_first_connection_message = false;
         let FrameExtras {
@@ -1156,7 +1156,7 @@ pub(crate) fn run_frame_loop(
                                 live,
                                 &director,
                                 config.configured,
-                                "a new session was started",
+                                "已开始新会话",
                                 HarnessSession::Drop,
                             );
                         }
@@ -1246,7 +1246,7 @@ pub(crate) fn run_frame_loop(
                         // The Character Prompt is the opening turn. This session
                         // opened without these words, so they take effect at the
                         // next wake rather than by re-asking (ADR-0012).
-                        let why = "the Instance Prompt changed";
+                        let why = "实例提示词已更改";
                         if let Some(live) =
                             lives.iter_mut().find(|live| live.id == written.instance)
                         {
@@ -2355,7 +2355,7 @@ pub(crate) fn run_frame_loop(
                                         session_log::new_session(
                                             &app,
                                             &live.id,
-                                            "something can answer now",
+                                            "现在有东西可以应答了",
                                         );
                                         pending_first_connection_message = false;
                                     }
@@ -3482,7 +3482,7 @@ fn retarget_for_settings(
         live,
         director,
         configured,
-        "settings changed what answers",
+        "设置改变了应答者",
         HarnessSession::Keep,
     );
 }
@@ -3786,10 +3786,7 @@ fn tour_proposal() -> BehaviorProposal {
     BehaviorProposal {
         behavior: String::new(),
         dialogue: Some(
-            "Double-click me any time to open Chat.\n\n\
-             Click once to Poke and get a reaction.\n\n\
-             Right-click to open the menu."
-                .to_string(),
+            "随时双击我打开聊天。\n\n单击戳我一下，我会作出反应。\n\n右键打开菜单。".to_string(),
         ),
         direction: None,
         source: fidget_core::engine::AnimationSource::Onboarding,
@@ -3856,9 +3853,7 @@ mod tests {
     fn the_first_run_tour_is_onboarding_talk_with_no_behavior() {
         let tour = super::tour_proposal();
         assert_eq!(tour.behavior, "", "an empty name asks for Talk");
-        assert!(tour
-            .dialogue
-            .is_some_and(|line| line.contains("Double-click")));
+        assert!(tour.dialogue.is_some_and(|line| line.contains("双击")));
         assert_eq!(
             tour.source,
             fidget_core::engine::AnimationSource::Onboarding
@@ -4929,10 +4924,7 @@ mod tests {
                 assert!(!pending);
                 assert_eq!(
                     host.shown.lock().expect("shown").as_slice(),
-                    [(
-                        "buddy-1".to_string(),
-                        "settings changed what answers".to_string()
-                    )]
+                    [("buddy-1".to_string(), "设置改变了应答者".to_string())]
                 );
                 assert!(host.said("buddy-1").is_empty(), "the old turns go");
                 assert_eq!(host.said("buddy-2"), ["other"]);
@@ -4941,7 +4933,7 @@ mod tests {
                 let line = session_line(&later_dir);
                 assert_eq!(line["event"], "session");
                 assert_eq!(line["instance"], "buddy-1");
-                assert_eq!(line["why"], "settings changed what answers");
+                assert_eq!(line["why"], "设置改变了应答者");
             });
             std::fs::remove_dir_all(&later_dir).ok();
         });
@@ -4969,7 +4961,7 @@ mod tests {
                     &mut live,
                     &director,
                     configured,
-                    "a new session was started",
+                    "已开始新会话",
                     HarnessSession::Drop,
                 );
 
@@ -4981,12 +4973,9 @@ mod tests {
                 assert!(host.said("buddy-1").is_empty());
                 assert_eq!(
                     host.shown.lock().expect("shown").as_slice(),
-                    [(
-                        "buddy-1".to_string(),
-                        "a new session was started".to_string()
-                    )]
+                    [("buddy-1".to_string(), "已开始新会话".to_string())]
                 );
-                assert_eq!(session_line(&dir)["why"], "a new session was started");
+                assert_eq!(session_line(&dir)["why"], "已开始新会话");
             });
             std::fs::remove_dir_all(&dir).ok();
         });

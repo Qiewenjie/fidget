@@ -40,7 +40,7 @@ test("a push fills every cell", () => {
   assert.equal(cells.state, "Grounded");
   assert.equal(cells.happened, "poked");
   assert.equal(cells.facing, "→");
-  assert.equal(cells.director, "wake in 12s");
+  assert.equal(cells.director, "12秒后唤醒");
 });
 
 test("the Engine's own moments draw a dash, not a blank", () => {
@@ -55,11 +55,11 @@ test("facing left mirrors the arrow", () => {
 });
 
 test("a turn on the wire displaces the countdown it would reset anyway", () => {
-  assert.equal(statusCells({ ...push, thinking: true }, 5000).director, "thinking");
+  assert.equal(statusCells({ ...push, thinking: true }, 5000).director, "思考中");
 });
 
 test("no wake coming reads as a dash rather than a number", () => {
-  assert.equal(statusCells(push, null).director, "wake —");
+  assert.equal(statusCells(push, null).director, "唤醒 —");
 });
 
 test("before the first push every cell says so", () => {
@@ -67,24 +67,24 @@ test("before the first push every cell says so", () => {
 
   assert.equal(cells.behavior, "—");
   assert.equal(cells.state, "—");
-  assert.equal(cells.director, "wake —");
+  assert.equal(cells.director, "唤醒 —");
   assert.equal(cells.facing, "");
 });
 
 test("the countdown rounds up, and stops at due", () => {
-  assert.equal(untilWake(11_400), "12s");
-  assert.equal(untilWake(1), "1s");
-  assert.equal(untilWake(0), "due");
+  assert.equal(untilWake(11_400), "12秒");
+  assert.equal(untilWake(1), "1秒");
+  assert.equal(untilWake(0), "已到");
   // The window keeps counting between pushes, so a deadline goes negative.
-  assert.equal(untilWake(-3000), "due");
+  assert.equal(untilWake(-3000), "已到");
 });
 
 test("the countdown changes unit rather than growing", () => {
-  assert.equal(untilWake(59_000), "59s");
-  assert.equal(untilWake(60_000), "1m");
-  assert.equal(untilWake(119_000), "2m");
+  assert.equal(untilWake(59_000), "59秒");
+  assert.equal(untilWake(60_000), "1分");
+  assert.equal(untilWake(119_000), "2分");
   // `Pace::CAP`, the longest wait the ambient arm ever counts down to.
-  assert.equal(untilWake(7_200_000), "2h");
+  assert.equal(untilWake(7_200_000), "2小时");
 });
 
 // The header's line about which mind answers. Branch for branch with
@@ -109,7 +109,7 @@ test("an attached Harness is named with the session that proves it is live", () 
   // The head of the id: a whole UUID leaves the header no room for the name
   // this window belongs to, and the session is here as proof rather than as a
   // value anyone reads back.
-  assert.equal(mindLine(opening), "hermes · session 8cecc6dc");
+  assert.equal(mindLine(opening), "hermes · 会话 8cecc6dc");
 });
 
 // Set and not answering must not read like an attachment that came up.
@@ -119,7 +119,7 @@ test("a Harness that never came up says so rather than claiming the turn", () =>
     harness: { name: "hermes", session: null, alive: false, login: null },
   };
 
-  assert.equal(mindLine(opening), "hermes · not running");
+  assert.equal(mindLine(opening), "hermes · 未运行");
 });
 
 test("a launcher that died at startup says it failed, not only that it is down", () => {
@@ -128,7 +128,7 @@ test("a launcher that died at startup says it failed, not only that it is down",
     harness: { name: "codex", session: null, alive: false, login: null, failed: { command: "npx", reason: "exited before initialize", output: "", node_check: null } },
   };
 
-  assert.equal(mindLine(opening), "codex · failed to start");
+  assert.equal(mindLine(opening), "codex · 启动失败");
 });
 
 // Apply starts the attach, so the handshake second is a wait and not a
@@ -145,7 +145,7 @@ test("a Harness still shaking hands says it is starting, not that it is down", (
     },
   };
 
-  assert.equal(mindLine(opening), "hermes · starting");
+  assert.equal(mindLine(opening), "hermes · 正在启动");
 });
 
 // A missing launcher is not a child that died. Settings already names the
@@ -164,7 +164,7 @@ test("a missing launcher names the binary rather than a dead child", () => {
     };
     assert.equal(
       mindLine(opening),
-      `${name} · \`npx\` is not installed`,
+      `${name} · \`npx\` 尚未安装`,
       `${name} is an npx adapter, so the header has to name npx`,
     );
   }
@@ -183,7 +183,7 @@ test("a missing first-party CLI names that binary, not npx", () => {
   };
   assert.equal(
     mindLine(opening),
-    "cursor-agent · `cursor-agent` is not installed",
+    "cursor-agent · `cursor-agent` 尚未安装",
   );
 });
 
@@ -193,7 +193,7 @@ test("not signed in outranks the session, and names the login command", () => {
     harness: { name: "hermes", session: "655092d4", alive: true, login: "hermes login" },
   };
 
-  assert.equal(mindLine(opening), "hermes · not signed in — `hermes login`");
+  assert.equal(mindLine(opening), "hermes · 未登录 — `hermes login`");
 });
 
 test("attached before a session opens claims no session", () => {
@@ -202,18 +202,18 @@ test("attached before a session opens claims no session", () => {
     harness: { name: "hermes", session: null, alive: true, login: null },
   };
 
-  assert.equal(mindLine(opening), "hermes · no session yet");
+  assert.equal(mindLine(opening), "hermes · 还没有会话");
 });
 
 test("switched off there is no mind to name", () => {
-  assert.equal(mindLine({ ...http, enabled: false }), "static weights");
+  assert.equal(mindLine({ ...http, enabled: false }), "静态权重");
   assert.equal(
     mindLine({
       ...http,
       enabled: false,
       harness: { name: "hermes", session: "655092d4", alive: true, login: null },
     }),
-    "static weights",
+    "静态权重",
   );
 });
 
@@ -227,15 +227,15 @@ test("an endpoint the Shell could not read draws nothing, not a separator", () =
 });
 
 test("plain status says Thinking when a turn is on the wire", () => {
-  assert.equal(plainStatus({ ...push, thinking: true }, 12_000), "Thinking…");
+  assert.equal(plainStatus({ ...push, thinking: true }, 12_000), "思考中…");
 });
 
 test("plain status reflects behavior as human-readable activity", () => {
   assert.equal(
     plainStatus({ ...push, behavior: "prowl", happened: null }, 24_000),
-    "Prowl (walk) · next thought in 24s",
+    "Prowl (walk) · 24秒后有下一个想法",
   );
-  assert.equal(plainStatus({ ...push, behavior: "nap", happened: null }, 60_000), "Nap (walk) · next thought in 1m");
+  assert.equal(plainStatus({ ...push, behavior: "nap", happened: null }, 60_000), "Nap (walk) · 1分后有下一个想法");
   assert.equal(plainStatus({ ...push, behavior: "supervise", happened: null }, 0), "Supervise (walk)");
 });
 
@@ -256,11 +256,11 @@ test("plain status names the animation beside the behavior", () => {
 test("plain status falls back to animation when behavior is null", () => {
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: "walk", happened: null }, 30_000),
-    "Walk · next thought in 30s",
+    "Walk · 30秒后有下一个想法",
   );
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: "fall", happened: null }, 5000),
-    "Fall · next thought in 5s",
+    "Fall · 5秒后有下一个想法",
   );
   assert.equal(plainStatus({ ...push, behavior: null, animation: "sit", happened: null }, null), "Sit");
 });
@@ -268,7 +268,7 @@ test("plain status falls back to animation when behavior is null", () => {
 test("plain status falls back to primitive when behavior and animation are null", () => {
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: null, primitive: "Sleep", happened: null }, 120_000),
-    "Sleep · next thought in 2m",
+    "Sleep · 2分后有下一个想法",
   );
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: null, primitive: "Walk", happened: null }, 0),
@@ -277,23 +277,23 @@ test("plain status falls back to primitive when behavior and animation are null"
 });
 
 test("plain status appends happened cue when present", () => {
-  assert.equal(plainStatus({ ...push, behavior: "sit", happened: "poked" }, 30_000), "Sit (walk) · just poked");
+  assert.equal(plainStatus({ ...push, behavior: "sit", happened: "poked" }, 30_000), "Sit (walk) · 刚被戳了一下");
   assert.equal(
     plainStatus({ ...push, behavior: "prowl", happened: "spoken to" }, 60_000),
-    "Prowl (walk) · just spoken to",
+    "Prowl (walk) · 刚被搭话",
   );
-  assert.equal(plainStatus({ ...push, behavior: "greet", happened: "summoned" }, null), "Greet (walk) · just summoned");
+  assert.equal(plainStatus({ ...push, behavior: "greet", happened: "summoned" }, null), "Greet (walk) · 刚被召唤");
 });
 
 test("plain status omits wake countdown when happened cue is present", () => {
-  assert.equal(plainStatus({ ...push, behavior: "walk", happened: "thrown" }, 24_000), "Walk · just thrown");
-  assert.equal(plainStatus({ ...push, behavior: "inspect", happened: "poked" }, 90_000), "Inspect (walk) · just poked");
+  assert.equal(plainStatus({ ...push, behavior: "walk", happened: "thrown" }, 24_000), "Walk · 刚被扔出去");
+  assert.equal(plainStatus({ ...push, behavior: "inspect", happened: "poked" }, 90_000), "Inspect (walk) · 刚被戳了一下");
 });
 
 test("plain status humanizes unknown behaviors by cleaning the name", () => {
   assert.equal(
     plainStatus({ ...push, behavior: "custom_behavior", happened: null }, 30_000),
-    "Custom behavior (walk) · next thought in 30s",
+    "Custom behavior (walk) · 30秒后有下一个想法",
   );
   assert.equal(plainStatus({ ...push, behavior: "test-name", happened: null }, 0), "Test name (walk)");
 });
@@ -301,49 +301,49 @@ test("plain status humanizes unknown behaviors by cleaning the name", () => {
 test("plain status cleans behavior names generically", () => {
   assert.equal(
     plainStatus({ ...push, behavior: "fidget", happened: null }, 15_000),
-    "Fidget (walk) · next thought in 15s",
+    "Fidget (walk) · 15秒后有下一个想法",
   );
   assert.equal(
     plainStatus({ ...push, behavior: "meditate", happened: null }, 120_000),
-    "Meditate (walk) · next thought in 2m",
+    "Meditate (walk) · 2分后有下一个想法",
   );
   assert.equal(
     plainStatus({ ...push, behavior: "power_down", happened: null }, 60_000),
-    "Power down (walk) · next thought in 1m",
+    "Power down (walk) · 1分后有下一个想法",
   );
 });
 
 test("plain status says Idle when behavior/animation/primitive are all null", () => {
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: null, primitive: null, happened: null }, 24_000),
-    "Idle · next thought in 24s",
+    "空闲 · 24秒后有下一个想法",
   );
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: null, primitive: null, happened: null }, 0),
-    "Idle",
+    "空闲",
   );
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: null, primitive: "—", happened: null }, 30_000),
-    "Idle · next thought in 30s",
+    "空闲 · 30秒后有下一个想法",
   );
 });
 
 test("plain status says Starting up before the first push", () => {
-  assert.equal(plainStatus(null, null), "Starting up…");
+  assert.equal(plainStatus(null, null), "正在启动…");
 });
 
 // The Shell's stable keys and the exact, case-sensitive label for each,
 // written out here rather than imported so a changed label fails.
 test("the source cell spells each Animation source with its approved label", () => {
   const labels = {
-    idle_loop: "Idle Loop",
-    engine: "Engine",
-    local_director: "Local Director",
-    ai_requested: "AI Requested",
+    idle_loop: "空闲循环",
+    engine: "引擎",
+    local_director: "本地导演",
+    ai_requested: "AI 请求",
     ai_mcp: "AI MCP",
-    user_invoked: "User Invoked",
-    ai_feedback: "AI Feedback",
-    onboarding: "Onboarding",
+    user_invoked: "用户触发",
+    ai_feedback: "AI 反馈",
+    onboarding: "新手引导",
   };
   for (const [source, label] of Object.entries(labels)) {
     assert.equal(statusCells({ ...push, source }, 1000).source, label, source);

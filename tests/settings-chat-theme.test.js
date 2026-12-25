@@ -102,7 +102,21 @@ function chatPaints(themes, platform = "macos") {
 function settingsThemes(first, later, platform = "macos") {
   const form = read("settings-snapshot-harnessDriving.json");
   const values = read("settings-values-harnessDriving.json");
-  const view = ([chat_ui, chat_appearance]) => ({ ...values, chat_ui, chat_appearance });
+  // The view carries the Chat rows' Chinese titles, as the values fixture
+  // spells them; the design/appearance names above stay the wire values.
+  const TITLES = {
+    Minimal: "简约",
+    Terminal: "终端",
+    Glass: "玻璃",
+    System: "跟随系统",
+    Light: "浅色",
+    Dark: "深色",
+  };
+  const view = ([chat_ui, chat_appearance]) => ({
+    ...values,
+    chat_ui: TITLES[chat_ui],
+    chat_appearance: TITLES[chat_appearance],
+  });
   const stub = `
 <script>
   ${pageWait()}

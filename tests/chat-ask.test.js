@@ -134,7 +134,7 @@ test("content is stripped by the renderer, not before it", () => {
 });
 
 test("an empty fence and nothing else says so", () => {
-  const sentence = "The Harness asked for permission without saying what for.";
+  const sentence = "Harness 请求了权限，但没说明用途。";
   for (const content of ["```json\n{}\n```", "```json\n[]\n```", "```\nnull\n```"]) {
     assert.deepEqual(
       askSays({
@@ -181,7 +181,7 @@ test("an empty input is not a body", () => {
   for (const input of [{}, [], null, ""]) {
     assert.deepEqual(
       askSays({ ...ask, title: null, input }),
-      [{ kind: "prose", text: "The Harness asked for permission without saying what for." }],
+      [{ kind: "prose", text: "Harness 请求了权限，但没说明用途。" }],
       JSON.stringify(input),
     );
   }
@@ -190,7 +190,7 @@ test("an empty input is not a body", () => {
 test("an ask with nothing to show says so, and says it as a sentence", () => {
   const says = askText({ ...ask, title: null });
 
-  assert.equal(says, "The Harness asked for permission without saying what for.");
+  assert.equal(says, "Harness 请求了权限，但没说明用途。");
   assert.ok(!says.includes("untitled"), says);
   assert.ok(!says.includes("other"), says);
 });
@@ -302,7 +302,7 @@ test("whitespace the Harness sent stays, and an empty string is not content", ()
 test("a missing field is not a crash", () => {
   assert.equal(
     askText({ request: "1", options: [] }),
-    "The Harness asked for permission without saying what for.",
+    "Harness 请求了权限，但没说明用途。",
   );
 });
 
@@ -323,7 +323,7 @@ test("an elicitation form says the question the Harness sent", () => {
 test("an elicitation with no message says so as a sentence", () => {
   assert.equal(
     elicitSays({ request: "43", message: "  ", field: "", options: [] }),
-    "The Harness asked a question without saying what for.",
+    "Harness 提了个问题，但没说明内容。",
   );
 });
 
@@ -347,7 +347,7 @@ test("an elicitation question keeps its lines and length and loses only unsafe c
 test("a kind is not enough on its own, and a path is", () => {
   assert.equal(
     askText({ ...ask, title: null, kind: "execute" }),
-    "The Harness asked for permission without saying what for.",
+    "Harness 请求了权限，但没说明用途。",
   );
   assert.equal(
     askText({ ...ask, title: null, kind: "edit", locations: ["/a.rs"] }),
@@ -367,7 +367,7 @@ test("a form offers its options and then Decline", () => {
     [
       { name: "Balanced", value: "balanced" },
       { name: "aggressive", value: "aggressive" },
-      { name: "Decline", value: null },
+      { name: "拒绝", value: null },
     ],
   );
 });
@@ -382,8 +382,8 @@ test("a URL form offers to open its link, or Decline", () => {
       url: "https://example.test/device?code=ABCD-1234",
     }),
     [
-      { name: "Open", value: "open", url: "https://example.test/device?code=ABCD-1234" },
-      { name: "Decline", value: null },
+      { name: "打开", value: "open", url: "https://example.test/device?code=ABCD-1234" },
+      { name: "拒绝", value: null },
     ],
   );
 });

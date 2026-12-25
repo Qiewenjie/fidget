@@ -176,7 +176,7 @@ fn shutdown_refuses_a_later_turn() {
     session.shutdown();
     assert_eq!(
         session.complete(&asking("again"), &|_| {}),
-        Err("harness detached".to_string())
+        Err("Harness 已断开".to_string())
     );
 }
 
@@ -727,7 +727,7 @@ fn a_stall_after_the_answer_still_times_out() {
     assert_eq!(fx.settled(), (ask.request, Some("allow".to_string())));
     let reply = worker.join().unwrap();
     assert!(
-        reply.as_ref().is_err_and(|why| why.contains("cancelled")),
+        reply.as_ref().is_err_and(|why| why.contains("已取消")),
         "{reply:?}"
     );
     assert!(fx.wait_for("cancel", 1));
@@ -915,7 +915,7 @@ fn a_slow_turn_is_cancelled_and_the_next_one_works() {
     let session = session.with_timeout(Duration::from_millis(500));
     let reply = session.complete(&asking("hi"), &|_| {});
     assert!(
-        reply.as_ref().is_err_and(|why| why.contains("cancelled")),
+        reply.as_ref().is_err_and(|why| why.contains("已取消")),
         "{reply:?}"
     );
     assert!(fx.wait_for("cancel", 1));
@@ -935,7 +935,7 @@ fn a_child_that_exits_mid_turn_is_respawned_on_the_next_wake() {
     let session = session.with_backoff(Duration::ZERO);
     assert_eq!(
         session.complete(&asking("hi"), &|_| {}),
-        Err("harness exited".to_string())
+        Err("Harness 已退出".to_string())
     );
     assert!(!session.inspect().alive);
     assert_eq!(
@@ -955,7 +955,7 @@ fn a_death_under_a_turn_buys_the_same_wait_a_failed_spawn_does() {
     let (fx, session) = Fixture::new("die");
     assert_eq!(
         session.complete(&asking("hi"), &|_| {}),
-        Err("harness exited".to_string())
+        Err("Harness 已退出".to_string())
     );
     let next = session.complete(&asking("again"), &|_| {}).unwrap_err();
     assert!(next.contains("retrying in"), "{next}");
@@ -971,7 +971,7 @@ fn a_death_before_the_session_opens_buys_the_same_wait() {
     let (fx, session) = Fixture::new("die-opening");
     assert_eq!(
         session.complete(&asking("hi"), &|_| {}),
-        Err("harness exited".to_string())
+        Err("Harness 已退出".to_string())
     );
     assert_eq!(fx.count("new"), 1);
     let next = session.complete(&asking("again"), &|_| {}).unwrap_err();
@@ -989,7 +989,7 @@ fn a_turn_the_child_answered_clears_an_earlier_death() {
     let session = session.with_backoff(Duration::ZERO);
     assert_eq!(
         session.complete(&asking("hi"), &|_| {}),
-        Err("harness exited".to_string())
+        Err("Harness 已退出".to_string())
     );
     assert_eq!(
         session.complete(&asking("again"), &|_| {}),
@@ -1104,7 +1104,7 @@ fn spawn_preflight_names_a_launcher_that_dies_at_startup() {
             .reason
             .strip_suffix(" (core dumped)")
             .unwrap_or(&failed.reason);
-        assert_eq!(reason, "exited before initialize, signal: 6 (SIGABRT)");
+        assert_eq!(reason, "在 initialize 前退出, signal: 6 (SIGABRT)");
     }
     // Its stderr, and libtest's own stdout from before the fixture ran.
     assert!(
@@ -1381,7 +1381,7 @@ fn a_silent_cancelled_turn_retires_the_child_uncharged() {
     assert!(fx.wait_for("prompt", 1), "the first turn never went out");
     assert_eq!(
         session.complete(&asking("again"), &|_| {}),
-        Err("harness busy".to_string())
+        Err("Harness 正忙".to_string())
     );
     assert_eq!(fx.count("spawn"), 1, "a dropped cancel retired the child");
     assert_eq!(worker.join().unwrap(), Err(LOST.to_string()));
@@ -1563,7 +1563,7 @@ fn a_budget_return_after_shutdown_does_not_read_live() {
     assert_caller_still_pending(&returned_rx);
     let err = worker.join().unwrap().unwrap_err();
     assert!(
-        err.contains("exceeded"),
+        err.contains("超过"),
         "the turn was not released on its budget: {err}"
     );
     assert!(
@@ -1968,7 +1968,7 @@ fn a_proactive_wake_never_cancels_a_reactive_turn() {
     assert!(fx.wait_for("prompt", 1), "the first turn never went out");
     assert_eq!(
         session.complete(&proactive("again"), &|_| {}),
-        Err("harness busy".to_string())
+        Err("Harness 正忙".to_string())
     );
     // Read before the reactive turn's own timeout cancel, which is the
     // only other thing that would put a `cancel` on this wire.
@@ -1986,7 +1986,7 @@ fn a_proactive_wake_never_cancels_a_reactive_turn() {
     assert_eq!(refused.len(), 1, "{refused:?}");
     assert_eq!(refused[0]["instance"], json!("buddy-1"));
     assert_eq!(refused[0]["wake"], json!("proactive"));
-    assert_eq!(refused[0]["why"], json!("harness busy"));
+    assert_eq!(refused[0]["why"], json!("Harness 正忙"));
     assert_eq!(fx.events("prompt").len(), 1, "the refused wake sent none");
 }
 

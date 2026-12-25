@@ -42,11 +42,11 @@ test("every wake the Rust side can name has a clause of its own", () => {
 test("a possession preempt stays ghostly", () => {
   assert.equal(
     preemptedNote("possessed"),
-    "You possessed me before that answer landed, so I dropped it.",
+    "你接管了我，赶在那个回答送达之前，所以我把它丢掉了。",
   );
   assert.equal(
     preemptedNote("released"),
-    "You let me go before that answer landed, so I dropped it.",
+    "你放开了我，赶在那个回答送达之前，所以我把它丢掉了。",
   );
 });
 

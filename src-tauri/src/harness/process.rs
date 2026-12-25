@@ -116,14 +116,14 @@ fn probe_launcher_within(launch: &Launch, timeout: Duration) -> ProbeOutcome {
         Ok(output) => output,
         Err(TimedCommandError::NotFound) => return ProbeOutcome::NotFound,
         Err(TimedCommandError::Spawn(error)) => {
-            return refused(format!("could not be run: {error}"), String::new());
+            return refused(format!("无法运行：{error}"), String::new());
         }
         Err(TimedCommandError::Wait(error)) => {
-            return refused(format!("could not be monitored: {error}"), String::new());
+            return refused(format!("无法监控：{error}"), String::new());
         }
         Err(TimedCommandError::TimedOut) => {
             let secs = timeout.as_secs_f32();
-            return refused(format!("timed out after {secs:.1}s"), String::new());
+            return refused(format!("在 {secs:.1} 秒后超时"), String::new());
         }
     };
 
@@ -135,11 +135,11 @@ fn probe_launcher_within(launch: &Launch, timeout: Duration) -> ProbeOutcome {
         .join("\n");
 
     if !output.status.success() {
-        return refused(format!("exited with {}", output.status), printed);
+        return refused(format!("退出，状态 {}", output.status), printed);
     }
 
     if printed.is_empty() {
-        return refused("produced no output".to_string(), printed);
+        return refused("没有产生输出".to_string(), printed);
     }
 
     ProbeOutcome::Healthy

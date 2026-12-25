@@ -65,7 +65,7 @@ test("exported showError creates retry button that invokes onRetry callback", as
 
   const retryButton = buttonChildren.find((el) => el.tagName === "BUTTON");
   assert.ok(retryButton, "Should create a retry button");
-  assert.equal(retryButton.textContent, "Retry", "Button should say 'Retry'");
+  assert.equal(retryButton.textContent, "重试", "Button should say 'Retry'");
   assert.equal(retryButton.type, "button", "Button type should be 'button'");
 
   assert.equal(retryCalled, false, "Retry not called yet");
@@ -296,11 +296,11 @@ test("showTauriTimeoutError sets role=alert and shows no-retry message", async (
   const errorText = panelChildren.find((el) => el.tagName === "P");
   assert.ok(errorText, "Should create <p> element for error");
   assert.ok(
-    errorText.textContent.includes("Tauri API is not available"),
+    errorText.textContent.includes("Tauri API 不可用"),
     "Should explain what's missing",
   );
   assert.ok(
-    errorText.textContent.includes("restart"),
+    errorText.textContent.includes("重启"),
     "Should suggest recovery action",
   );
 

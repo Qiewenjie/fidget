@@ -167,8 +167,8 @@ test("Apply and Cancel report a change only when the draft differs from the stor
     assert.equal(pressFeedback(press, { director: values.director }, values), null, `${press}, toggled back`);
   }
   const toggled = { director: !values.director };
-  assert.equal(pressFeedback("director_apply", toggled, values), "Changes applied.");
-  assert.equal(pressFeedback("director_cancel", toggled, values), "Changes discarded.");
+  assert.equal(pressFeedback("director_apply", toggled, values), "已应用更改。");
+  assert.equal(pressFeedback("director_cancel", toggled, values), "已放弃更改。");
 });
 
 test("a batched row draws the draft it is handed, the key field included", () => {
@@ -232,7 +232,7 @@ test("a registration preview that lands after Cancel is dropped", () => {
 test("an unbatched popup saves its pick at once and stages nothing", () => {
   const emitted = [];
   const staged = [];
-  const chat = MODEL_API.form.tabs.find((tab) => tab.title === "Chat");
+  const chat = MODEL_API.form.tabs.find((tab) => tab.title === "聊天");
   const control = draw(MODEL_API.values, (payload) => emitted.push(payload), (id) => staged.push(id), chat);
   const select = control("chat_ui");
   const other = select.children.find((option) => option.attributes.value !== select.value);
@@ -290,12 +290,12 @@ test("a Model typed under Harness stages and draws the Model / API row too", () 
 });
 
 test("the section the picker does not name says why it is off", () => {
-  assert.deepEqual(draw(MODEL_API.values).notes().filter((note) => note.startsWith("Not in use")), [
-    "Not in use: the AI source is Model API.",
+  assert.deepEqual(draw(MODEL_API.values).notes().filter((note) => note.startsWith("未使用")), [
+    "未使用：AI 来源为 Model API。",
   ]);
   assert.deepEqual(
-    draw({ ...MODEL_API.values, harness: "Harness · grok" }).notes().filter((note) => note.startsWith("Not in use")),
-    ["Not in use: the AI source is a Harness."],
+    draw({ ...MODEL_API.values, harness: "Harness · grok" }).notes().filter((note) => note.startsWith("未使用")),
+    ["未使用：AI 来源为 Harness。"],
   );
 });
 
@@ -359,7 +359,7 @@ test("a fresh snapshot prunes the draft entries it already holds", () => {
 });
 
 test("Apply sends every row the form marks batched, and only those", () => {
-  const development = MODEL_API.form.tabs.find((tab) => tab.title === "Development");
+  const development = MODEL_API.form.tabs.find((tab) => tab.title === "开发");
   const timeout = development.sections.flatMap((s) => s.rows).find((row) => row.id === "director_timeout_secs");
   const withTimeout = (batched) => ({
     ...AI,
@@ -391,7 +391,7 @@ test("Apply sends every row the form marks batched, and only those", () => {
   assert.deepEqual(apply(withTimeout(true)), { ...drawn, director_timeout_secs: "90" });
 });
 
-const DEVELOPMENT = MODEL_API.form.tabs.find((tab) => tab.title === "Development");
+const DEVELOPMENT = MODEL_API.form.tabs.find((tab) => tab.title === "开发");
 
 // What the page sends when Reasoning effort's picker lands on high. The Rust
 // side parses the same file, so the two cannot drift apart unseen.
@@ -425,7 +425,7 @@ function rowReading(row) {
 test("a shortcut picker draws under the title of the row it fills", () => {
   const effort = draw(MODEL_API.values, () => {}, () => {}, DEVELOPMENT);
   assert.deepEqual(rowReading(effort.row("director_reasoning_effort")), [
-    "Reasoning effort",
+    "推理强度",
     "select#director_reasoning_effort_pick",
     "input#set-f-director_reasoning_effort",
   ]);
@@ -433,7 +433,7 @@ test("a shortcut picker draws under the title of the row it fills", () => {
 
   const endpoint = draw(MODEL_API.values);
   assert.deepEqual(rowReading(endpoint.row("director_base_url")), [
-    "Base URL",
+    "基础 URL",
     "select#director_base_url_pick",
     "input#set-f-director_base_url",
   ]);

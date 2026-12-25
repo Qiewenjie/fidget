@@ -16,7 +16,7 @@ const read = (name) => JSON.parse(readFileSync(new URL(name, FIXTURES), "utf8"))
 
 // What `Reveal::AiSource.target()` serializes to. form.rs pins the same pair.
 const AI_SOURCE = { tab: "AI", row: "harness", focus: "control" };
-const PRIVACY_ROW = { tab: "Privacy", row: "consent_accessibility", focus: "row" };
+const PRIVACY_ROW = { tab: "隐私", row: "consent_accessibility", focus: "row" };
 
 function render(pageName, stub, { size = "760,640" } = {}) {
   const html = readFileSync(join(SRC, pageName), "utf8").replace(
@@ -91,7 +91,7 @@ test("Settings opened on the AI source aim shows the AI tab with the picker focu
 test("an open Settings page on another tab moves to the AI source picker", { skip: chromeSkip, timeout: 60000 }, async () => {
   const seen = await settingsWith({ first: null, later: AI_SOURCE });
   assert.equal(seen.error, undefined, seen.error);
-  assert.equal(seen.first.tab, "Presence");
+  assert.equal(seen.first.tab, "在场");
   assert.deepEqual(without(seen.later), { tab: "AI", focus: "harness", tag: "SELECT", ring: true });
 });
 
@@ -135,7 +135,7 @@ test("the Chat landing button opens Settings on the AI source, not plain Setting
 test("the Privacy row keeps the row focused and its consent box unchecked", { skip: chromeSkip, timeout: 60000 }, async () => {
   const seen = await settingsWith({ first: PRIVACY_ROW, values: { consent_accessibility: false } });
   assert.equal(seen.error, undefined, seen.error);
-  assert.equal(seen.first.tab, "Privacy");
+  assert.equal(seen.first.tab, "隐私");
   assert.deepEqual([seen.first.tag, seen.first.focus], ["DIV", "consent_accessibility"]);
   assert.deepEqual(seen.first.checked, [false], "the aim grants nothing");
 });

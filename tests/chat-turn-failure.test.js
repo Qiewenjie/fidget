@@ -100,10 +100,10 @@ function paint(payloads, width) {
 test("a turn the Harness failed shows its words in a Harness error box", { skip: chromeSkip, timeout: 90000 }, async () => {
   // The narrowest Chat, where a long unbroken error would push it sideways.
   const report = await paint([{ error: BALANCE_EXHAUSTED, failure: BALANCE_EXHAUSTED }], 320);
-  assert.equal(report.kicker, "Harness error");
-  assert.equal(report.title, "Grok couldn't answer");
-  assert.equal(report.lede, "It sent back an error instead of a reply:");
-  assert.equal(report.label, "Error output");
+  assert.equal(report.kicker, "Harness 出错");
+  assert.equal(report.title, "Grok 没能回答");
+  assert.equal(report.lede, "它返回了错误，而不是回复：");
+  assert.equal(report.label, "错误输出");
   assert.equal(report.box, BALANCE_EXHAUSTED);
   assert.match(report.boxFont, /mono/i);
   assert.deepEqual(report.notes, [], "the error is not also a note");
