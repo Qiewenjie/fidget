@@ -471,6 +471,7 @@ fn only_the_bubble_owner_is_told_the_draft() {
         frame_index: 0,
         mirror: 1,
         dialogue: None,
+        dialogue_real: false,
         thinking: false,
         asking: false,
         hovered: false,

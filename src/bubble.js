@@ -57,6 +57,10 @@ export function wrapText(text, maxWidth, measureFn) {
 }
 
 export const THINKING_GRACE_MS = 250;
+// A real reply (chat/perception/voice) can be re-read by hovering the
+// sprite within a minute of it landing, like the old pet. Local
+// default lines never revive.
+export const REVIVE_WINDOW_MS = 60_000;
 export const THINKING_MIN_HOLD_MS = 600;
 
 // Decisions apart from the DOM, so node can drive ticks a display never
@@ -65,6 +69,9 @@ export const THINKING_MIN_HOLD_MS = 600;
 export function createBubbleMachine(io) {
   const schedule = io.schedule ?? ((fn, ms) => setTimeout(fn, ms));
   const cancel = io.cancel ?? ((id) => clearTimeout(id));
+  const now = io.now ?? (() => Date.now());
+  let lastReal = null;
+  let revived = false;
 
   let pendingDialogue = null;
   let pendingAsk = false;
@@ -128,6 +135,10 @@ export function createBubbleMachine(io) {
       // A hidden sprite speaks to nobody. The pulse is consumed, not queued,
       // or the line pops up when the sprite next fades in.
       if ((dialogue || ask) && placement.visible) {
+        if (dialogue && placement.dialogue_real) {
+          lastReal = { text: dialogue, at: now() };
+        }
+        revived = false;
         aiTurnPending = false;
         hideThinkingNow();
         if (speechTimer !== null) cancel(speechTimer);
@@ -189,6 +200,25 @@ export function createBubbleMachine(io) {
       }
     },
 
+    // Pointer back on the sprite: re-show the last real reply if it
+    // landed within the revive window and nothing is speaking now.
+    hoverRevive() {
+      if (speechShowing || thinkingShown || !lastReal) return;
+      if (now() - lastReal.at > REVIVE_WINDOW_MS) return;
+      revived = true;
+      speechShowing = true;
+      io.showSpeech(lastReal.text);
+    },
+
+    // Pointer left: a revived bubble goes away again. A bubble on
+    // its own timer is not touched.
+    hoverEnd() {
+      if (!revived) return;
+      revived = false;
+      speechShowing = false;
+      io.hideSpeech();
+    },
+
     // Quick-message accepted a send. Show thinking now, with no grace.
     aiTurnStarted() {
       aiTurnPending = true;
@@ -227,6 +257,8 @@ export function createBubbleMachine(io) {
 
     // The hide hotkey's instant answer. Nothing may stay or come back.
     hideAllNow() {
+      lastReal = null;
+      revived = false;
       aiTurnPending = false;
       hideThinkingNow();
       if (speechTimer !== null) {

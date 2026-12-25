@@ -25,6 +25,32 @@ pub fn request_peek_now() -> io::Result<PathBuf> {
     )
 }
 
+/// Ask the adapter to start or end the voice call. The adapter owns
+/// the voice process and writes `voice-status.json`; the menu label
+/// reads that back.
+pub fn request_voice_toggle() -> io::Result<PathBuf> {
+    write_inbox(
+        &fidget_core::paths::data_dir(),
+        &serde_json::json!({ "kind": "voice_toggle" }),
+    )
+}
+
+/// Whether a voice call is live, per the adapter's status file.
+/// Missing or junk means off: the menu then offers to start one.
+pub fn voice_on() -> bool {
+    let path = fidget_core::paths::data_dir().join("voice-status.json");
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|value| {
+            value
+                .get("voice")
+                .and_then(serde_json::Value::as_str)
+                .map(|voice| voice == "on")
+        })
+        .unwrap_or(false)
+}
+
 /// Hand the adapter files the user dropped on the sprite.
 pub fn request_drop(paths: &[PathBuf]) -> io::Result<PathBuf> {
     let paths: Vec<String> = paths

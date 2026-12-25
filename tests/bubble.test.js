@@ -612,3 +612,44 @@ test("the bubble's region is the readable bubble plus its tail", () => {
     assert.deepEqual(readableBubbleRect(element, pos), expected, name);
   }
 });
+
+test("hover revives the last real reply within a minute, never a default line", () => {
+  let clock = 1_000_000;
+  const shown = [];
+  let hidden = 0;
+  const timers = [];
+  const machine = createBubbleMachine({
+    showSpeech: (text) => shown.push(text),
+    hideSpeech: () => { hidden += 1; },
+    showAsk: () => {},
+    showThinking: () => {},
+    hideThinking: () => {},
+    schedule: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    cancel: () => {},
+    now: () => clock,
+  });
+  const frame = (dialogue, dialogue_real) => {
+    machine.event({ dialogue });
+    machine.frame({ dialogue, dialogue_real, visible: true, thinking: false, bubble: true });
+  };
+
+  // A local default line does not revive.
+  frame("默认台词", false);
+  timers.at(-1).fn(); // bubble timer expires
+  machine.hoverRevive();
+  assert.deepEqual(shown, ["默认台词"]);
+
+  // A real reply revives on hover and hides on leave.
+  clock += 5_000;
+  frame("她的话", true);
+  timers.at(-1).fn();
+  machine.hoverRevive();
+  assert.deepEqual(shown, ["默认台词", "她的话", "她的话"]);
+  machine.hoverEnd();
+  assert.equal(hidden, 3);
+
+  // Past the one-minute window it stays gone.
+  clock += 61_000;
+  machine.hoverRevive();
+  assert.equal(shown.length, 3);
+});

@@ -39,6 +39,8 @@ pub enum MenuAction {
     Summon,
     /// Turn Caffeinate on or off. The same request the Chat button posts.
     ToggleCaffeinate,
+    /// Start or end the voice call (the adapter owns the process).
+    ToggleVoiceCall,
     /// Leave. Ours, not `PredefinedMenuItem::quit`: that calls `terminate:`
     /// from inside the tray menu and deadlocks the overlay webviews.
     Quit,
@@ -59,6 +61,7 @@ pub fn quick_message_aside(action: &MenuAction) -> Option<&'static str> {
         | MenuAction::Hide
         | MenuAction::BringToThisDisplay
         | MenuAction::ToggleCaffeinate
+        | MenuAction::ToggleVoiceCall
         | MenuAction::Quit => None,
     }
 }
@@ -85,6 +88,8 @@ pub struct MenuSnapshot<'a> {
     pub possessed: bool,
     pub hidden: bool,
     pub caffeinate: CaffeinateRow,
+    /// A voice call is live; the row offers to hang up instead.
+    pub voice_on: bool,
 }
 
 /// The caffeinate row. `enabled` is false when every flag is off.
@@ -144,6 +149,8 @@ const CHAT_ID: &str = "chat";
 
 const CAFFEINATE_ID: &str = "caffeinate";
 
+const VOICE_ID: &str = "voice-call";
+
 const SETTINGS_ID: &str = "settings";
 
 const SPAWN_ID: &str = "spawn";
@@ -181,6 +188,19 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
         enabled: true,
     });
     actions.insert(CHAT_ID.to_string(), MenuAction::Summon);
+
+    // Voice call beside chat: manual switch, no wake word. The label
+    // names the action the click takes, like possession and hide.
+    entries.push(MenuEntry::Item {
+        id: VOICE_ID.to_string(),
+        label: if snapshot.voice_on {
+            "挂断通话".to_string()
+        } else {
+            "语音通话".to_string()
+        },
+        enabled: true,
+    });
+    actions.insert(VOICE_ID.to_string(), MenuAction::ToggleVoiceCall);
 
     // Omitted when nothing is installed rather than shown empty: an empty
     // submenu looks like a bug; no submenu says there is nothing to choose.
@@ -440,6 +460,7 @@ mod tests {
                 on: false,
                 enabled: true,
             },
+            voice_on: false,
         }
     }
 

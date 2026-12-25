@@ -104,6 +104,10 @@ pub(crate) fn start(shared: Arc<Shared>) {
         let data_dir = data_dir.clone();
         std::thread::spawn(move || inbox_loop(shared, data_dir));
     }
+    {
+        let shared = shared.clone();
+        std::thread::spawn(move || say_loop(shared));
+    }
     #[cfg(windows)]
     {
         let (shared, data_dir) = (shared.clone(), data_dir.clone());
@@ -356,6 +360,7 @@ fn write_status(data_dir: &Path, hotkey: &str) {
 pub(crate) enum InboxRequest {
     PeekNow,
     Drop { paths: Vec<PathBuf> },
+    VoiceToggle,
 }
 
 pub(crate) fn parse_inbox(text: &str) -> Result<InboxRequest, String> {
@@ -363,6 +368,7 @@ pub(crate) fn parse_inbox(text: &str) -> Result<InboxRequest, String> {
         serde_json::from_str(text).map_err(|why| format!("not valid JSON: {why}"))?;
     match value.get("kind").and_then(Value::as_str) {
         Some("peek_now") => Ok(InboxRequest::PeekNow),
+        Some("voice_toggle") => Ok(InboxRequest::VoiceToggle),
         Some("drop") => {
             let paths = value
                 .get("paths")
@@ -419,11 +425,135 @@ fn inbox_loop(shared: Arc<Shared>, data_dir: PathBuf) {
                 // Inline, not spawned: drops queue behind each other
                 // and behind turns on the bridge lock, in file order.
                 Ok(InboxRequest::Drop { paths }) => handle_drop(&shared, &paths),
+                Ok(InboxRequest::VoiceToggle) => voice_toggle(&data_dir),
                 Err(why) => eprintln!("muse-acp: inbox request dropped: {why}"),
             }
         }
         std::thread::sleep(Duration::from_secs(1));
     }
+}
+
+/// Voice call, transitional: the menu toggle lands here and we own
+/// the old pet's voice process (`bridge.py voice`, musegadget
+/// cmd_voice_call: no wake word, 120s idle hangup, 1800s cap — all
+/// inside that process). Her spoken lines come back on the old pet
+/// command port as `{"say": ...}` and bubble through `say_loop`.
+/// The call itself lives on the account's main thread, separate from
+/// the text side chat; that is the existing arrangement.
+static VOICE_CHILD: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+
+fn voice_paths() -> (PathBuf, PathBuf) {
+    let python = std::env::var_os("MUSE_ACP_VOICE_PYTHON")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(r"D:\Qieziii\Tools\QieziiiDesktopPet\brain\venv\Scripts\pythonw.exe")
+        });
+    let bridge = std::env::var_os("MUSE_ACP_VOICE_BRIDGE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"D:\Qieziii\Tools\QieziiiDesktopPet\gadget\bridge.py"));
+    (python, bridge)
+}
+
+fn write_voice_status(data_dir: &Path, on: bool) {
+    let path = data_dir.join("voice-status.json");
+    let body = json!({"voice": if on { "on" } else { "off" }}).to_string();
+    if let Err(why) = std::fs::write(&path, body) {
+        eprintln!("muse-acp: cannot write {}: {why}", path.display());
+    }
+}
+
+fn voice_toggle(data_dir: &Path) {
+    let mut slot = VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner());
+    // A child that already exited (idle hangup, cap, crash) is off.
+    if let Some(child) = slot.as_mut() {
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            *slot = None;
+        }
+    }
+    if let Some(mut child) = slot.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+        write_voice_status(data_dir, false);
+        eprintln!("muse-acp: voice call hung up from menu");
+        return;
+    }
+    let (python, bridge) = voice_paths();
+    let mut command = std::process::Command::new(&python);
+    command.arg(&bridge).arg("voice");
+    if let Some(cwd) = bridge.parent() {
+        command.current_dir(cwd);
+    }
+    match command.spawn() {
+        Ok(child) => {
+            eprintln!("muse-acp: voice call starting (pid {})", child.id());
+            write_voice_status(data_dir, true);
+            *slot = Some(child);
+            drop(slot);
+            // Watch for the process ending on its own (idle hangup,
+            // cap) so the menu label flips back without a click.
+            let data_dir = data_dir.to_path_buf();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_secs(2));
+                let mut slot = VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner());
+                match slot.as_mut() {
+                    None => return, // hung up from the menu already
+                    Some(child) => {
+                        if matches!(child.try_wait(), Ok(Some(_))) {
+                            *slot = None;
+                            write_voice_status(&data_dir, false);
+                            eprintln!("muse-acp: voice call ended");
+                            return;
+                        }
+                    }
+                }
+            });
+        }
+        Err(why) => {
+            write_voice_status(data_dir, false);
+            eprintln!("muse-acp: voice call failed to start: {why}");
+        }
+    }
+}
+
+/// Her spoken words arrive here from the voice process, one JSON
+/// line per utterance, on the old pet's command port. Bubble them
+/// like any perception reply (and cache for the Director wake).
+fn say_loop(shared: Arc<Shared>) {
+    use std::io::{BufRead, BufReader};
+    let listener = match std::net::TcpListener::bind(("127.0.0.1", 18768)) {
+        Ok(listener) => listener,
+        Err(why) => {
+            eprintln!("muse-acp: voice say port 18768 unavailable: {why}");
+            return;
+        }
+    };
+    eprintln!("muse-acp: voice say listener on 127.0.0.1:18768");
+    for stream in listener.incoming() {
+        let Ok(stream) = stream else { continue };
+        let shared = shared.clone();
+        std::thread::spawn(move || {
+            let mut line = String::new();
+            if BufReader::new(stream).read_line(&mut line).is_err() {
+                return;
+            }
+            if let Some(text) = parse_say(&line) {
+                if let Some(session_id) = shared.session() {
+                    eprintln!(
+                        "muse-acp: voice line {} chars, delivering inbound",
+                        text.chars().count()
+                    );
+                    inbound_chunk(&shared.out, &session_id, &text);
+                    shared.cache_reply(&text);
+                }
+            }
+        });
+    }
+}
+
+pub(crate) fn parse_say(line: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(line.trim()).ok()?;
+    let text = value.get("say")?.as_str()?.trim();
+    (!text.is_empty()).then(|| text.to_string())
 }
 
 fn handle_drop(shared: &Shared, paths: &[PathBuf]) {
@@ -884,6 +1014,10 @@ mod tests {
             }
         );
         assert!(parse_inbox(r#"{"kind":"drop","paths":[]}"#).is_err());
+        assert_eq!(
+            parse_inbox(r#"{"kind":"voice_toggle"}"#).unwrap(),
+            InboxRequest::VoiceToggle
+        );
         assert!(parse_inbox(r#"{"kind":"mystery"}"#).is_err());
         assert!(parse_inbox("not json").is_err());
     }
@@ -945,6 +1079,17 @@ mod tests {
         assert!(message.contains("archive.zip"));
         assert!(message.contains("behavior:"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn say_lines_parse_and_junk_does_not() {
+        assert_eq!(
+            parse_say(r#"{"say": "喂，听得到吗"}"#).unwrap(),
+            "喂，听得到吗"
+        );
+        assert!(parse_say(r#"{"say": "  "}"#).is_none());
+        assert!(parse_say("not json").is_none());
+        assert!(parse_say(r#"{"other": 1}"#).is_none());
     }
 
     #[test]

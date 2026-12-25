@@ -5,7 +5,7 @@ use super::instances::{sprite_width, switch_instance};
 use super::settings::{ChatAppearance, Settings};
 use super::settings_window::{persist_settings, present_settings};
 use super::{
-    caffeinate, completer, harness, menu, model, settings, spawn_live, CaffeinateFrame,
+    caffeinate, completer, harness, menu, model, perception, settings, spawn_live, CaffeinateFrame,
     InstanceState, QuickMessageAside, SettingsState,
 };
 use fidget_core::character::Character;
@@ -331,6 +331,12 @@ pub(super) fn apply_menu_action(
                 let _ = toggle.0.send(fidget_core::caffeinate::Request::Toggle);
             }
         }
+        menu::MenuAction::ToggleVoiceCall => {
+            match perception::request_voice_toggle() {
+                Ok(_) => eprintln!("menu: voice toggle requested"),
+                Err(why) => eprintln!("menu: voice toggle failed: {why}"),
+            }
+        }
         menu::MenuAction::Summon => {
             if let Some(instance) = roster.get(instance_id) {
                 let title = instance.name.clone();
@@ -579,6 +585,7 @@ pub(super) fn describe_menu(
             .unwrap_or(false),
         hidden: rules.is_away(),
         caffeinate,
+        voice_on: perception::voice_on(),
     })
 }
 

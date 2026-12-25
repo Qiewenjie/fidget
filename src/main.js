@@ -657,9 +657,13 @@ function attachQuickMessage(view, id) {
 
   view.sprite.addEventListener("pointerenter", () => {
     machine.enterSprite();
+    view.bubbles.hoverRevive();
     refreshQuickGate(view, id);
   });
-  view.sprite.addEventListener("pointerleave", () => machine.leaveSprite());
+  view.sprite.addEventListener("pointerleave", () => {
+    machine.leaveSprite();
+    view.bubbles.hoverEnd();
+  });
   quick.addEventListener("pointerenter", () => machine.enterPill());
   quick.addEventListener("pointerleave", () => machine.leavePill());
   field.addEventListener("focus", () => machine.focus());

@@ -500,6 +500,8 @@ struct SpritePlacement<'a> {
     /// The webview latches it and owns display duration. `None` on every
     /// overlay but the bubble owner's.
     dialogue: Option<String>,
+    /// Real AI reply vs local default line; gates hover revive.
+    dialogue_real: bool,
     /// Whether to show the thinking ellipsis, from what the Instance has on the
     /// wire. Grace and min-hold live in the webview so the Engine stays tick-pure.
     /// False on every overlay but the bubble owner's.
@@ -585,6 +587,7 @@ impl<'a> SpritePlacement<'a> {
             frame_index: instance.frame_index,
             mirror: instance.mirror,
             dialogue: instance.dialogue.as_ref().filter(|_| bubble).cloned(),
+            dialogue_real: bubble && instance.dialogue_real,
             thinking: bubble && instance.thinking,
             asking: bubble && instance.asking,
             hovered: bubble && instance.hovered,
@@ -745,6 +748,9 @@ struct Placed {
     frame_index: usize,
     mirror: i8,
     dialogue: Option<String>,
+    /// The line is a real AI reply (chat/perception/voice), not a
+    /// local default line; only real lines revive on hover.
+    dialogue_real: bool,
     thinking: bool,
     asking: bool,
     hovered: bool,

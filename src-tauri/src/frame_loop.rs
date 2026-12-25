@@ -2607,6 +2607,9 @@ pub(crate) fn run_frame_loop(
                     mirror: if drawn.mirrored { -1 } else { 1 },
                     // Overlay payloads stay text-only: the source is the
                     // Chat status's, never the bubble's.
+                    dialogue_real: dialogue.as_ref().is_some_and(|line| {
+                        line.source == fidget_core::engine::AnimationSource::AiRequested
+                    }),
                     dialogue: dialogue.map(|line| line.text),
                     thinking,
                     asking,
