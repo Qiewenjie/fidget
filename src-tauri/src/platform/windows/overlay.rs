@@ -250,9 +250,57 @@ pub fn update_input_region(
 ) -> Result<bool, String> {
     let hwnd = overlay_hwnd(window)?;
     match art {
-        Some(art) => apply_input_mask(window, hwnd, art, rects, click_through),
+        Some(art) => {
+            // Art and renderer rects arrive in overlay (logical) coordinates,
+            // but SetWindowRgn takes physical pixels. On a scaled display
+            // (125% is the Windows laptop default) an unscaled region lands
+            // up and to the left of the sprite and clips it out of sight.
+            let scale = window.scale_factor().unwrap_or(1.0);
+            if (scale - 1.0).abs() < f64::EPSILON {
+                apply_input_mask(window, hwnd, art, rects, click_through)
+            } else {
+                let art: Vec<SpriteArt> = art
+                    .iter()
+                    .map(|sprite| SpriteArt {
+                        instance: sprite.instance.clone(),
+                        rects: sprite
+                            .rects
+                            .iter()
+                            .map(|rect| scale_region_rect(*rect, scale))
+                            .collect(),
+                    })
+                    .collect();
+                let rects: Vec<OverlayRect> = rects
+                    .iter()
+                    .map(|rect| OverlayRect {
+                        rect: scale_overlay_rect(rect.rect, scale),
+                        ..rect.clone()
+                    })
+                    .collect();
+                apply_input_mask(window, hwnd, &art, &rects, click_through)
+            }
+        }
         None => clear_input_region(window.label(), hwnd).map(|()| true),
     }
+}
+
+/// A `[left, top, right, bottom]` logical rect in physical pixels, rounded
+/// outward so scaling never shaves a drawn edge off the region.
+fn scale_region_rect(rect: RegionRect, scale: f64) -> RegionRect {
+    let [left, top, right, bottom] = rect;
+    [
+        (f64::from(left) * scale).floor() as i32,
+        (f64::from(top) * scale).floor() as i32,
+        (f64::from(right) * scale).ceil() as i32,
+        (f64::from(bottom) * scale).ceil() as i32,
+    ]
+}
+
+/// A `[x, y, width, height]` logical rect in physical pixels.
+fn scale_overlay_rect(rect: [i32; 4], scale: f64) -> [i32; 4] {
+    let [x, y, width, height] = rect;
+    let [left, top, right, bottom] = scale_region_rect([x, y, x + width, y + height], scale);
+    [left, top, right - left, bottom - top]
 }
 
 fn set_window_styles(hwnd: HWND) -> Result<(), String> {
@@ -691,6 +739,21 @@ mod tests {
             ..window(WS_EX_LAYERED | WS_EX_TRANSPARENT, true)
         };
         assert_eq!(elsewhere.settles(AT, cloak_unasked), None);
+    }
+
+    /// The sprite's ink at logical (723, 726) on a 125% display is drawn at
+    /// physical (904, 907); the region must cover that, not the logical spot.
+    #[test]
+    fn region_rects_scale_to_physical_pixels() {
+        assert_eq!(
+            scale_region_rect([743, 736, 793, 806], 1.25),
+            [928, 920, 992, 1008]
+        );
+        assert_eq!(
+            scale_overlay_rect([700, 650, 200, 60], 1.25),
+            [875, 812, 250, 76]
+        );
+        assert_eq!(scale_region_rect([10, 10, 20, 20], 1.0), [10, 10, 20, 20]);
     }
 
     fn art(instance: &str, rects: &[RegionRect]) -> SpriteArt {
