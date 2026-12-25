@@ -1,0 +1,899 @@
+//! Perception: the pet occasionally sees the screen, or a file dropped
+//! on it, and says something about it.
+//!
+//! Three triggers, one delivery path. A background thread peeks at the
+//! screen every 12–30 minutes during the day (Windows only, gated by
+//! the `screen_peek` setting); Ctrl+Alt+A does the same on demand; and
+//! the app drops `perception-inbox-*.json` request files into the data
+//! directory for drag-and-drop and its own peek button. Every trigger
+//! dials the bridge with an image (or text, for dropped text files),
+//! then speaks the reply as an inbound `agent_message_chunk` outside
+//! any turn.
+//!
+//! That inbound chunk makes the app wake the Director, which sends a
+//! proactive `session/prompt` back here. Answering that prompt by
+//! dialing the bridge again would make Muse speak twice, so the reply
+//! is cached and the prompt handler in `lib.rs` replays the cache
+//! instead (see `Shared::take_cached_reply`).
+//!
+//! All bridge dials — prompt turns and perception alike — share one
+//! lock, so the side chat never sees two requests at once. Peeking is
+//! the only trigger that yields: if a turn is in flight it defers two
+//! minutes rather than queueing a stale screenshot behind a long task.
+//! Manual triggers queue; the person asked, so they wait their turn.
+
+use crate::imaging::{prepare_image, BridgeImage};
+use crate::{ask_bridge, chunk, lock_bridge, Pending, Shared};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+#[cfg(windows)]
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::Duration;
+
+/// Perception dials wait at most this long, whatever the turn wait is:
+/// a peek that takes longer than two minutes is answering a screen
+/// that no longer exists.
+const PERCEPTION_WAIT_CAP_SECS: u64 = 120;
+
+/// How long a peek defers when a prompt turn is in flight.
+#[cfg(windows)]
+const PEEK_DEFER: Duration = Duration::from_secs(120);
+
+/// Dropped text files are read up to this many bytes.
+const MAX_DROP_TEXT_BYTES: usize = 64 * 1024;
+
+// The reply rides the Director's parse, so every perception prompt asks
+// for the `behavior:` first line the same way a typed turn's reply
+// carries one. The prompts also fence off the meta-talk ("screenshot",
+// "system prompt") that would break the fiction that she just looked.
+const BEHAVIOR_RULE: &str = "回复第一行写 behavior: <动作名>（从你平时的动作里选一个，比如 wave、nap），第二行起是你要说的话。不要用 emoji。";
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn peek_prompt() -> String {
+    format!(
+        "（系统感知，不是文杰发的消息）你刚才偷偷看了一眼文杰的屏幕，附图就是你看到的。\
+         像平时聊天一样自然说一句就好：别提截图、偷看、系统提示这些词，\
+         也别念屏幕上的文字和隐私细节；没什么特别的就说句短的。{BEHAVIOR_RULE}"
+    )
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn manual_peek_prompt(origin: ManualOrigin) -> String {
+    let how = match origin {
+        ManualOrigin::Hotkey => "文杰主动按了快捷键，把他现在的屏幕截给你看",
+        ManualOrigin::Inbox => "文杰让你看一眼他现在的屏幕",
+    };
+    format!(
+        "（系统感知，不是文杰发的消息）{how}，附图就是。\
+         自然回应一句就好，别念屏幕上的文字和隐私细节。{BEHAVIOR_RULE}"
+    )
+}
+
+/// Where a manual peek request came from; only the wording differs.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) enum ManualOrigin {
+    Hotkey,
+    Inbox,
+}
+
+impl ManualOrigin {
+    fn label(self) -> &'static str {
+        match self {
+            ManualOrigin::Hotkey => "hotkey",
+            ManualOrigin::Inbox => "inbox peek_now",
+        }
+    }
+}
+
+/// Start the perception threads. Needs the data directory: settings,
+/// inbox files and the status file all live there, and without it
+/// there is nowhere for the app to talk to us. The peek and hotkey
+/// threads are Windows-only; the inbox thread runs everywhere, so
+/// drag-and-drop works (and is testable) on any platform, while a
+/// `peek_now` off Windows just logs that it cannot screenshot.
+pub(crate) fn start(shared: Arc<Shared>) {
+    if !shared.config.perception {
+        eprintln!("muse-acp: perception disabled (MUSE_ACP_PERCEPTION)");
+        return;
+    }
+    let Some(data_dir) = shared.config.data_dir.clone() else {
+        eprintln!("muse-acp: perception off, FIDGET_DATA_DIR is not set");
+        return;
+    };
+    {
+        let shared = shared.clone();
+        let data_dir = data_dir.clone();
+        std::thread::spawn(move || inbox_loop(shared, data_dir));
+    }
+    #[cfg(windows)]
+    {
+        let (shared, data_dir) = (shared.clone(), data_dir.clone());
+        std::thread::spawn(move || win::hotkey_loop(shared, data_dir));
+    }
+    #[cfg(windows)]
+    std::thread::spawn(move || peek_loop(shared, data_dir));
+}
+
+/// Dial the bridge for one perception trigger and speak the reply.
+/// The caller holds the bridge lock. Failures only log: nobody is
+/// waiting on a turn, so there is no one to hand an error to, and a
+/// peek that fails must never take the adapter down with it.
+fn dial_and_deliver(shared: &Shared, label: &str, message: &str, image: Option<&BridgeImage>) {
+    let Some(session_id) = shared.session() else {
+        eprintln!("muse-acp: {label} skipped, no session yet");
+        return;
+    };
+    let mut config = (*shared.config).clone();
+    config.wait_secs = config.wait_secs.min(PERCEPTION_WAIT_CAP_SECS);
+    match ask_bridge(&config, message, image, &Pending::new()) {
+        Ok(reply) => {
+            chunk(&shared.out, &session_id, &reply);
+            shared.cache_reply(&reply);
+        }
+        Err(why) => eprintln!("muse-acp: {label} failed: {why}"),
+    }
+}
+
+/// A manual peek (hotkey or the app's button): queue for the bridge
+/// lock like any other dial, screenshot once we hold it so the picture
+/// is current, and ignore extra presses while one is already queued —
+/// mashing the hotkey should not stack up five screenshots.
+pub(crate) fn manual_peek(shared: &Arc<Shared>, origin: ManualOrigin) {
+    #[cfg(not(windows))]
+    {
+        let _ = shared;
+        eprintln!(
+            "muse-acp: {} ignored, screenshots are Windows-only",
+            origin.label()
+        );
+    }
+    #[cfg(windows)]
+    {
+        if shared.manual_peek_busy.swap(true, Ordering::SeqCst) {
+            eprintln!(
+                "muse-acp: {} ignored, a peek is already queued",
+                origin.label()
+            );
+            return;
+        }
+        let shared = shared.clone();
+        std::thread::spawn(move || {
+            let _guard = lock_bridge(&shared, None);
+            match win::screenshot() {
+                Ok(image) => dial_and_deliver(
+                    &shared,
+                    origin.label(),
+                    &manual_peek_prompt(origin),
+                    Some(&image),
+                ),
+                Err(why) => eprintln!("muse-acp: {} screenshot failed: {why}", origin.label()),
+            }
+            shared.manual_peek_busy.store(false, Ordering::SeqCst);
+        });
+    }
+}
+
+/// The daytime peek thread (Windows only; see `start`).
+#[cfg(windows)]
+fn peek_loop(shared: Arc<Shared>, data_dir: PathBuf) {
+    let mut rng = seed_rng();
+    loop {
+        std::thread::sleep(peek_delay(next_rand(&mut rng)));
+        // A deferred peek retries in two minutes instead of waiting
+        // out a fresh random interval; every other outcome ends the
+        // round and the next interval is rolled from scratch.
+        while peek_once(&shared, &data_dir) == PeekOutcome::Deferred {
+            std::thread::sleep(PEEK_DEFER);
+        }
+    }
+}
+
+#[cfg(windows)]
+#[derive(PartialEq, Eq)]
+enum PeekOutcome {
+    /// Spoke, or skipped this round for a reason that will not clear
+    /// in two minutes (night, setting off, locked, fullscreen).
+    Done,
+    /// A prompt turn is in flight; try again shortly.
+    Deferred,
+}
+
+#[cfg(windows)]
+fn peek_once(shared: &Shared, data_dir: &Path) -> PeekOutcome {
+    if !in_peek_window(win::local_hour()) || !screen_peek_enabled(data_dir) {
+        return PeekOutcome::Done;
+    }
+    if shared.session().is_none() {
+        return PeekOutcome::Done;
+    }
+    if shared.prompt_in_flight() {
+        return PeekOutcome::Deferred;
+    }
+    // Try, never queue: a peek behind a manual dial or a turn that
+    // started a moment ago is a stale screenshot by the time it runs.
+    let Some(_guard) = shared.bridge_lock.try_lock().ok() else {
+        return PeekOutcome::Deferred;
+    };
+    if let Some(reason) = win::screen_blocked() {
+        eprintln!("muse-acp: peek skipped, {reason}");
+        return PeekOutcome::Done;
+    }
+    match win::screenshot() {
+        Ok(image) => dial_and_deliver(shared, "peek", &peek_prompt(), Some(&image)),
+        Err(why) => eprintln!("muse-acp: peek screenshot failed: {why}"),
+    }
+    PeekOutcome::Done
+}
+
+/// Daytime only, 09:00–21:00 local. The pet does not watch the screen
+/// at night, whatever the machine is doing.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn in_peek_window(hour: u32) -> bool {
+    (9..21).contains(&hour)
+}
+
+/// A random 12–30 minute interval from one random draw. Split out so
+/// the range is testable without sleeping.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn peek_delay(draw: u64) -> Duration {
+    Duration::from_secs(12 * 60 + draw % (18 * 60 + 1))
+}
+
+#[cfg(windows)]
+fn seed_rng() -> u64 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    nanos ^ (std::process::id() as u64) << 32 | 1
+}
+
+#[cfg(windows)]
+fn next_rand(state: &mut u64) -> u64 {
+    // xorshift64*: plenty for picking a sleep interval, no dependency.
+    let mut x = *state;
+    x ^= x >> 12;
+    x ^= x << 25;
+    x ^= x >> 27;
+    *state = x;
+    x.wrapping_mul(0x2545_f491_4f6c_dd1d)
+}
+
+/// `screen_peek` in the app's `settings.json`, re-read before every
+/// peek so toggling it in settings takes effect without a restart.
+/// Missing file, missing field or junk all mean on: the setting is an
+/// opt-out, and a settings file we cannot parse is the app's problem
+/// to surface, not a reason to silently stop peeking.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn screen_peek_enabled(data_dir: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(data_dir.join("settings.json")) else {
+        return true;
+    };
+    serde_json::from_str::<Value>(&text)
+        .ok()
+        .and_then(|settings| settings.get("screen_peek").and_then(Value::as_bool))
+        .unwrap_or(true)
+}
+
+/// Record the hotkey registration outcome where the app (and a human
+/// reading logs) can see it: `{"hotkey": "ok"}` or
+/// `{"hotkey": "conflict: <reason>"}`.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn write_status(data_dir: &Path, hotkey: &str) {
+    let path = data_dir.join("perception-status.json");
+    let body = json!({"hotkey": hotkey}).to_string();
+    if let Err(why) = std::fs::write(&path, body) {
+        eprintln!("muse-acp: cannot write {}: {why}", path.display());
+    }
+}
+
+/// One request file from the app.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum InboxRequest {
+    PeekNow,
+    Drop { paths: Vec<PathBuf> },
+}
+
+pub(crate) fn parse_inbox(text: &str) -> Result<InboxRequest, String> {
+    let value: Value =
+        serde_json::from_str(text).map_err(|why| format!("not valid JSON: {why}"))?;
+    match value.get("kind").and_then(Value::as_str) {
+        Some("peek_now") => Ok(InboxRequest::PeekNow),
+        Some("drop") => {
+            let paths = value
+                .get("paths")
+                .and_then(Value::as_array)
+                .ok_or("drop request has no paths array")?
+                .iter()
+                .filter_map(Value::as_str)
+                .map(PathBuf::from)
+                .collect::<Vec<_>>();
+            if paths.is_empty() {
+                return Err("drop request has no usable paths".to_string());
+            }
+            Ok(InboxRequest::Drop { paths })
+        }
+        other => Err(format!("unknown inbox kind: {other:?}")),
+    }
+}
+
+/// Read and delete every pending inbox file, oldest name first. Files
+/// are deleted even when they do not parse: a poison file left behind
+/// would be retried every second forever, and the app can always
+/// write a fresh one.
+pub(crate) fn scan_inbox(data_dir: &Path) -> Vec<Result<InboxRequest, String>> {
+    let Ok(entries) = std::fs::read_dir(data_dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| {
+                    name.starts_with("perception-inbox-") && name.ends_with(".json")
+                })
+        })
+        .collect();
+    files.sort();
+    files
+        .into_iter()
+        .map(|path| {
+            let text =
+                std::fs::read_to_string(&path).map_err(|why| format!("{}: {why}", path.display()));
+            let _ = std::fs::remove_file(&path);
+            text.and_then(|text| parse_inbox(&text))
+        })
+        .collect()
+}
+
+fn inbox_loop(shared: Arc<Shared>, data_dir: PathBuf) {
+    loop {
+        for request in scan_inbox(&data_dir) {
+            match request {
+                Ok(InboxRequest::PeekNow) => manual_peek(&shared, ManualOrigin::Inbox),
+                // Inline, not spawned: drops queue behind each other
+                // and behind turns on the bridge lock, in file order.
+                Ok(InboxRequest::Drop { paths }) => handle_drop(&shared, &paths),
+                Err(why) => eprintln!("muse-acp: inbox request dropped: {why}"),
+            }
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
+fn handle_drop(shared: &Shared, paths: &[PathBuf]) {
+    if shared.session().is_none() {
+        eprintln!("muse-acp: drop skipped, no session yet");
+        return;
+    }
+    // Read and compress before taking the lock: a big image takes a
+    // moment, and a typed turn should not wait behind the encoding.
+    let (message, image) = build_drop_message(paths);
+    let _guard = lock_bridge(shared, None);
+    dial_and_deliver(shared, "drop", &message, image.as_ref());
+}
+
+/// The bridge message for dropped files. The first image that decodes
+/// rides the `image` field (the bridge takes one); further images and
+/// unreadable files are named so Muse can react to the whole drop,
+/// and text files are quoted up to 64 KiB each.
+pub(crate) fn build_drop_message(paths: &[PathBuf]) -> (String, Option<BridgeImage>) {
+    let mut image: Option<BridgeImage> = None;
+    let mut parts: Vec<String> = Vec::new();
+    for path in paths {
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.display().to_string());
+        match classify(path) {
+            DropKind::Image => match std::fs::read(path) {
+                Ok(bytes) => match prepare_image(&bytes, &name) {
+                    Some(prepared) if image.is_none() => image = Some(prepared),
+                    Some(_) => parts.push(format!("【图片 {name}】（还有这张，没能一起发过去）")),
+                    None => parts.push(format!("【图片 {name}】（没能读出来）")),
+                },
+                Err(_) => parts.push(format!("【图片 {name}】（没找到这个文件）")),
+            },
+            DropKind::Text => match read_text_capped(path) {
+                Some((content, truncated)) => {
+                    let note = if truncated {
+                        "（太长了，只截了前面一部分）"
+                    } else {
+                        ""
+                    };
+                    parts.push(format!("【文件 {}】{note}\n{content}", path.display()));
+                }
+                None => parts.push(format!("【文件 {}】（没找到这个文件）", path.display())),
+            },
+            DropKind::Other => {
+                parts.push(format!(
+                    "【文件 {}】（不是图片也不是文本，没法直接打开看）",
+                    path.display()
+                ));
+            }
+        }
+    }
+    let head = if image.is_some() {
+        "（系统感知，不是文杰发的消息）文杰把图片拖给你看，附图就是。自然说一句就好。"
+    } else {
+        "（系统感知，不是文杰发的消息）文杰把文件拖给你看，内容在下面。自然说一句就好。"
+    };
+    let mut message = format!("{head}{BEHAVIOR_RULE}");
+    if !parts.is_empty() {
+        message.push('\n');
+        message.push_str(&parts.join("\n"));
+    }
+    (message, image)
+}
+
+enum DropKind {
+    Image,
+    Text,
+    Other,
+}
+
+fn classify(path: &Path) -> DropKind {
+    let extension = path
+        .extension()
+        .map(|ext| ext.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    match extension.as_str() {
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" => DropKind::Image,
+        "txt" | "md" | "markdown" | "log" | "json" | "csv" | "toml" | "yaml" | "yml" | "xml"
+        | "html" | "htm" | "rs" | "py" | "js" | "ts" | "css" | "ini" | "cfg" | "text" => {
+            DropKind::Text
+        }
+        _ => DropKind::Other,
+    }
+}
+
+/// Up to 64 KiB of a text file, lossy UTF-8, and whether it was cut.
+fn read_text_capped(path: &Path) -> Option<(String, bool)> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut bytes = Vec::new();
+    file.by_ref()
+        .take(MAX_DROP_TEXT_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    let truncated = bytes.len() > MAX_DROP_TEXT_BYTES;
+    bytes.truncate(MAX_DROP_TEXT_BYTES);
+    Some((String::from_utf8_lossy(&bytes).into_owned(), truncated))
+}
+
+/// Win32 side: screenshot, screen-state checks, the global hotkey.
+/// The only unsafe code in the crate, scoped to this module.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod win {
+    use super::{manual_peek, write_status, ManualOrigin};
+    use crate::imaging::{prepare_rgb, BridgeImage};
+    use crate::Shared;
+    use std::path::PathBuf;
+    use std::ptr::null_mut;
+    use std::sync::Arc;
+    use windows_sys::Win32::Foundation::{GetLastError, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{
+        BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC,
+        GetDIBits, GetMonitorInfoW, MonitorFromWindow, ReleaseDC, SelectObject, BITMAPINFO,
+        CAPTUREBLT, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        SRCCOPY,
+    };
+    use windows_sys::Win32::System::StationsAndDesktops::{
+        CloseDesktop, GetUserObjectInformationW, OpenInputDesktop, DESKTOP_READOBJECTS, UOI_NAME,
+    };
+    use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowRect,
+        SystemParametersInfoW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+        SM_YVIRTUALSCREEN, SPI_GETSCREENSAVERRUNNING, WM_HOTKEY,
+    };
+
+    /// Ctrl+Alt+A, chosen because nothing common claims it. If another
+    /// app already owns it, registration fails and we say so in the
+    /// status file instead of silently having no hotkey.
+    const HOTKEY_ID: i32 = 1;
+    const VK_A: u32 = 0x41;
+
+    pub fn hotkey_loop(shared: Arc<Shared>, data_dir: PathBuf) {
+        // SAFETY: RegisterHotKey with a null window posts WM_HOTKEY to
+        // this thread's queue; the modifiers and id are constants.
+        let registered = unsafe {
+            RegisterHotKey(
+                null_mut(),
+                HOTKEY_ID,
+                MOD_CONTROL | MOD_ALT | MOD_NOREPEAT,
+                VK_A,
+            )
+        };
+        if registered == 0 {
+            // SAFETY: GetLastError reads this thread's last error.
+            let code = unsafe { GetLastError() };
+            let reason = format!("conflict: RegisterHotKey failed, error {code}");
+            eprintln!("muse-acp: Ctrl+Alt+A unavailable: {reason}");
+            write_status(&data_dir, &reason);
+            return;
+        }
+        write_status(&data_dir, "ok");
+        eprintln!("muse-acp: Ctrl+Alt+A registered");
+        loop {
+            // SAFETY: msg is a plain out-parameter; a null window means
+            // this thread's queue, which is where WM_HOTKEY lands.
+            let mut msg = unsafe { std::mem::zeroed() };
+            let got = unsafe { GetMessageW(&mut msg, null_mut(), 0, 0) };
+            if got <= 0 {
+                // 0 is WM_QUIT, -1 an error; either way the loop is over.
+                eprintln!("muse-acp: hotkey message loop ended ({got})");
+                return;
+            }
+            if msg.message == WM_HOTKEY && msg.wParam as i32 == HOTKEY_ID {
+                manual_peek(&shared, ManualOrigin::Hotkey);
+            }
+        }
+    }
+
+    pub fn local_hour() -> u32 {
+        // SAFETY: GetLocalTime fills the SYSTEMTIME out-parameter.
+        let mut now = unsafe { std::mem::zeroed() };
+        unsafe { GetLocalTime(&mut now) };
+        now.wHour as u32
+    }
+
+    /// Why the screen should not be peeked at right now, if it should
+    /// not: locked (the input desktop is not the user's), screensaver
+    /// running, or a fullscreen window in front (a game or a film —
+    /// commenting on it would be both wrong and unwelcome).
+    pub fn screen_blocked() -> Option<&'static str> {
+        if input_desktop_locked() {
+            return Some("screen locked");
+        }
+        // SAFETY: SPI_GETSCREENSAVERRUNNING writes a BOOL through the
+        // pointer; `running` outlives the call.
+        let mut running: i32 = 0;
+        unsafe {
+            SystemParametersInfoW(
+                SPI_GETSCREENSAVERRUNNING,
+                0,
+                &mut running as *mut i32 as *mut core::ffi::c_void,
+                0,
+            );
+        }
+        if running != 0 {
+            return Some("screensaver running");
+        }
+        if foreground_fullscreen() {
+            return Some("fullscreen window in front");
+        }
+        None
+    }
+
+    fn input_desktop_locked() -> bool {
+        // SAFETY: OpenInputDesktop returns a handle we close below, or
+        // null when the input desktop is the secure (logon) desktop.
+        let desktop = unsafe { OpenInputDesktop(0, 0, DESKTOP_READOBJECTS) };
+        if desktop.is_null() {
+            return true;
+        }
+        let mut name = [0u16; 64];
+        let mut needed: u32 = 0;
+        // SAFETY: name/needed are out-parameters sized as passed.
+        let ok = unsafe {
+            GetUserObjectInformationW(
+                desktop,
+                UOI_NAME,
+                name.as_mut_ptr() as *mut core::ffi::c_void,
+                (name.len() * 2) as u32,
+                &mut needed,
+            )
+        };
+        // SAFETY: desktop came from OpenInputDesktop above.
+        unsafe { CloseDesktop(desktop) };
+        if ok == 0 {
+            return true;
+        }
+        let end = name.iter().position(|&c| c == 0).unwrap_or(name.len());
+        String::from_utf16_lossy(&name[..end]) != "Default"
+    }
+
+    fn foreground_fullscreen() -> bool {
+        // SAFETY: all calls take the foreground handle (possibly null)
+        // and plain out-parameters.
+        unsafe {
+            let foreground = GetForegroundWindow();
+            if foreground.is_null() {
+                return false;
+            }
+            // The desktop itself covers the monitor; it is not a
+            // fullscreen app.
+            let mut class = [0u16; 64];
+            let class_len = GetClassNameW(foreground, class.as_mut_ptr(), class.len() as i32);
+            if class_len > 0 {
+                let class = String::from_utf16_lossy(&class[..class_len as usize]);
+                if class == "Progman" || class == "WorkerW" {
+                    return false;
+                }
+            }
+            let mut rect: RECT = std::mem::zeroed();
+            if GetWindowRect(foreground, &mut rect) == 0 {
+                return false;
+            }
+            let monitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
+            if monitor.is_null() {
+                return false;
+            }
+            let mut info: MONITORINFO = std::mem::zeroed();
+            info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+            if GetMonitorInfoW(monitor, &mut info) == 0 {
+                return false;
+            }
+            // A maximized window stops at the taskbar; only a true
+            // fullscreen window covers the whole monitor.
+            let screen = info.rcMonitor;
+            rect.left <= screen.left
+                && rect.top <= screen.top
+                && rect.right >= screen.right
+                && rect.bottom >= screen.bottom
+        }
+    }
+
+    /// RAII for the GDI objects a screenshot borrows, so an early
+    /// return cannot leak a DC or bitmap into a long-lived process.
+    struct Capture {
+        screen_dc: HDC,
+        mem_dc: HDC,
+        bitmap: HBITMAP,
+        previous: HGDIOBJ,
+    }
+
+    impl Drop for Capture {
+        fn drop(&mut self) {
+            // SAFETY: every handle came from the matching create/get
+            // call in `screenshot`, and is released exactly once here.
+            unsafe {
+                if !self.previous.is_null() {
+                    SelectObject(self.mem_dc, self.previous);
+                }
+                if !self.bitmap.is_null() {
+                    DeleteObject(self.bitmap);
+                }
+                if !self.mem_dc.is_null() {
+                    DeleteDC(self.mem_dc);
+                }
+                if !self.screen_dc.is_null() {
+                    ReleaseDC(null_mut(), self.screen_dc);
+                }
+            }
+        }
+    }
+
+    /// The whole virtual screen (all monitors) as a bridge-ready JPEG.
+    /// BitBlt with CAPTUREBLT so layered windows are in the picture;
+    /// the cursor is not, which is fine.
+    pub fn screenshot() -> Result<BridgeImage, String> {
+        // SAFETY: GetSystemMetrics takes an index constant and returns
+        // a plain integer.
+        let (x, y, width, height) = unsafe {
+            (
+                GetSystemMetrics(SM_XVIRTUALSCREEN),
+                GetSystemMetrics(SM_YVIRTUALSCREEN),
+                GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                GetSystemMetrics(SM_CYVIRTUALSCREEN),
+            )
+        };
+        if width <= 0 || height <= 0 {
+            return Err(format!("virtual screen is {width}x{height}"));
+        }
+        // SAFETY: the DC/bitmap chain is the textbook compatible-bitmap
+        // capture; handles are checked before use and released by
+        // `Capture` on every path out.
+        let bgra = unsafe {
+            let screen_dc = GetDC(null_mut());
+            if screen_dc.is_null() {
+                return Err("GetDC failed".to_string());
+            }
+            let mut capture = Capture {
+                screen_dc,
+                mem_dc: CreateCompatibleDC(screen_dc),
+                bitmap: null_mut(),
+                previous: null_mut(),
+            };
+            if capture.mem_dc.is_null() {
+                return Err("CreateCompatibleDC failed".to_string());
+            }
+            capture.bitmap = CreateCompatibleBitmap(screen_dc, width, height);
+            if capture.bitmap.is_null() {
+                return Err("CreateCompatibleBitmap failed".to_string());
+            }
+            capture.previous = SelectObject(capture.mem_dc, capture.bitmap);
+            if BitBlt(
+                capture.mem_dc,
+                0,
+                0,
+                width,
+                height,
+                screen_dc,
+                x,
+                y,
+                SRCCOPY | CAPTUREBLT,
+            ) == 0
+            {
+                return Err("BitBlt failed".to_string());
+            }
+            let mut info: BITMAPINFO = std::mem::zeroed();
+            info.bmiHeader.biSize = std::mem::size_of_val(&info.bmiHeader) as u32;
+            info.bmiHeader.biWidth = width;
+            // Negative height: top-down rows, matching image order.
+            info.bmiHeader.biHeight = -height;
+            info.bmiHeader.biPlanes = 1;
+            info.bmiHeader.biBitCount = 32;
+            // biCompression stays 0 = BI_RGB.
+            let mut bgra = vec![0u8; width as usize * height as usize * 4];
+            let lines = GetDIBits(
+                capture.mem_dc,
+                capture.bitmap,
+                0,
+                height as u32,
+                bgra.as_mut_ptr() as *mut core::ffi::c_void,
+                &mut info,
+                DIB_RGB_COLORS,
+            );
+            if lines != height {
+                return Err(format!("GetDIBits returned {lines} of {height} lines"));
+            }
+            bgra
+        };
+        let rgb: Vec<u8> = bgra
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|pixel| [pixel[2], pixel[1], pixel[0]])
+            .collect();
+        prepare_rgb(width as u32, height as u32, rgb, "screen.jpg")
+            .ok_or_else(|| "screenshot did not compress".to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("muse-acp-perception-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn peek_window_is_daytime_only() {
+        assert!(!in_peek_window(0));
+        assert!(!in_peek_window(8));
+        assert!(in_peek_window(9));
+        assert!(in_peek_window(20));
+        assert!(!in_peek_window(21));
+        assert!(!in_peek_window(23));
+    }
+
+    #[test]
+    fn peek_delay_stays_between_twelve_and_thirty_minutes() {
+        for draw in [0, 1, 42, 1079, 1080, 1081, u64::MAX] {
+            let delay = peek_delay(draw);
+            assert!(
+                (Duration::from_secs(12 * 60)..=Duration::from_secs(30 * 60)).contains(&delay),
+                "draw {draw} gave {delay:?}"
+            );
+        }
+        assert_eq!(peek_delay(0), Duration::from_secs(12 * 60));
+        assert_eq!(peek_delay(1080), Duration::from_secs(30 * 60));
+    }
+
+    #[test]
+    fn screen_peek_defaults_on_and_reads_the_setting() {
+        let dir = temp_dir("settings");
+        assert!(screen_peek_enabled(&dir), "no file means on");
+        std::fs::write(dir.join("settings.json"), r#"{"screen_peek": false}"#).unwrap();
+        assert!(!screen_peek_enabled(&dir));
+        std::fs::write(dir.join("settings.json"), r#"{"screen_peek": true}"#).unwrap();
+        assert!(screen_peek_enabled(&dir));
+        std::fs::write(dir.join("settings.json"), r#"{"unrelated": 1}"#).unwrap();
+        assert!(screen_peek_enabled(&dir), "missing field means on");
+        std::fs::write(dir.join("settings.json"), "not json").unwrap();
+        assert!(screen_peek_enabled(&dir), "junk means on");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn inbox_parses_both_kinds_and_rejects_junk() {
+        assert_eq!(
+            parse_inbox(r#"{"kind":"peek_now"}"#).unwrap(),
+            InboxRequest::PeekNow
+        );
+        assert_eq!(
+            parse_inbox(r#"{"kind":"drop","paths":["C:\\a.png","C:\\b.txt"]}"#).unwrap(),
+            InboxRequest::Drop {
+                paths: vec![PathBuf::from(r"C:\a.png"), PathBuf::from(r"C:\b.txt")]
+            }
+        );
+        assert!(parse_inbox(r#"{"kind":"drop","paths":[]}"#).is_err());
+        assert!(parse_inbox(r#"{"kind":"mystery"}"#).is_err());
+        assert!(parse_inbox("not json").is_err());
+    }
+
+    #[test]
+    fn scan_inbox_reads_in_name_order_and_deletes() {
+        let dir = temp_dir("inbox");
+        std::fs::write(
+            dir.join("perception-inbox-b.json"),
+            r#"{"kind":"peek_now"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("perception-inbox-a.json"),
+            r#"{"kind":"drop","paths":["x.txt"]}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("perception-inbox-poison.json"), "junk").unwrap();
+        std::fs::write(dir.join("settings.json"), "{}").unwrap();
+        let requests = scan_inbox(&dir);
+        assert_eq!(requests.len(), 3);
+        assert!(matches!(requests[0], Ok(InboxRequest::Drop { .. })));
+        assert!(matches!(requests[1], Ok(InboxRequest::PeekNow)));
+        assert!(requests[2].is_err());
+        // Everything consumed, including the poison file; settings stay.
+        assert!(scan_inbox(&dir).is_empty());
+        assert!(dir.join("settings.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn status_file_carries_the_hotkey_outcome() {
+        let dir = temp_dir("status");
+        write_status(&dir, "ok");
+        let text = std::fs::read_to_string(dir.join("perception-status.json")).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&text).unwrap(),
+            json!({"hotkey": "ok"})
+        );
+        write_status(&dir, "conflict: error 1409");
+        let text = std::fs::read_to_string(dir.join("perception-status.json")).unwrap();
+        assert!(text.contains("conflict: error 1409"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn drop_message_quotes_text_and_names_the_rest() {
+        let dir = temp_dir("drop");
+        let note = dir.join("note.txt");
+        std::fs::write(&note, "hello from a dropped file").unwrap();
+        let big = dir.join("big.log");
+        std::fs::write(&big, "x".repeat(MAX_DROP_TEXT_BYTES + 10)).unwrap();
+        let (message, image) =
+            build_drop_message(&[note, big, dir.join("missing.png"), dir.join("archive.zip")]);
+        assert!(image.is_none());
+        assert!(message.contains("hello from a dropped file"));
+        assert!(message.contains("只截了前面一部分"), "truncation is noted");
+        assert!(message.contains("missing.png"));
+        assert!(message.contains("archive.zip"));
+        assert!(message.contains("behavior:"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn prompts_fence_off_meta_talk_and_ask_for_behavior() {
+        for prompt in [
+            peek_prompt(),
+            manual_peek_prompt(ManualOrigin::Hotkey),
+            manual_peek_prompt(ManualOrigin::Inbox),
+        ] {
+            assert!(prompt.contains("behavior:"), "{prompt}");
+            assert!(prompt.contains("emoji"), "{prompt}");
+        }
+        assert!(peek_prompt().contains("别提截图"));
+    }
+}

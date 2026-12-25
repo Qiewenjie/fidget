@@ -692,6 +692,41 @@
           "comment": null,
           "disclosure": null,
           "status": null
+        },
+        {
+          "heading": "感知",
+          "serves": null,
+          "rows": [
+            {
+              "type": "Checkbox",
+              "id": "screen_peek",
+              "label": "偷看屏幕",
+              "writes": "ScreenPeek",
+              "frozen": false,
+              "batched": false,
+              "help": "每隔随机 12–30 分钟、仅在 9:00–21:00 之间，截一张屏发给 Muse 看一眼，它会冒泡回一句。关掉即停。也可以按 Ctrl+Alt+A 手动截图，或把图片拖到小人身上让它识图。",
+              "comment": null,
+              "disclosure": null,
+              "status": null
+            },
+            {
+              "type": "Composite",
+              "id": "peek_now_actions",
+              "controls": [
+                {
+                  "type": "Button",
+                  "id": "peek_now",
+                  "label": "立即偷看一次",
+                  "frozen": false
+                }
+              ],
+              "help": "不等下一次随机偷看，现在就让它看一眼屏幕。",
+              "disclosure": null
+            }
+          ],
+          "comment": null,
+          "disclosure": null,
+          "status": null
         }
       ]
     },
@@ -1025,6 +1060,7 @@
     "director_apply": "apply",
     "director_cancel": "cancel",
     "new_session": "new_session",
+    "peek_now": "peek_now",
     "spawn": "spawn"
   }
 }

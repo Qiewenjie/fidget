@@ -585,6 +585,14 @@ impl SettingsSession {
         crate::platform::open_path(&crate::action_log::current_path())
     }
 
+    /// Drop a peek request in the perception inbox for the adapter, in Rust
+    /// rather than in the page, for the same reason as `open_action_log`.
+    pub fn peek_now(&self) -> Result<(), String> {
+        crate::perception::request_peek_now()
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     /// The loop pushes `settings-refresh` on the tick that runs the op, so
     /// the window redraws from the roster rather than from a guess.
     pub fn spawn(&self, character: String, name: String) {

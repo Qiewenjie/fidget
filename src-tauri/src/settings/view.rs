@@ -31,6 +31,7 @@ pub struct SettingsView {
     pub sound: bool,
     pub hidden: bool,
     pub hide_in_fullscreen: bool,
+    pub screen_peek: bool,
     pub launch_at_login: bool,
     pub hide_hotkey: String,
     pub excluded_applications: Vec<String>,
@@ -439,6 +440,7 @@ impl SettingsView {
             sound: settings.sound,
             hidden: settings.hidden,
             hide_in_fullscreen: settings.hide_in_fullscreen,
+            screen_peek: settings.screen_peek,
             launch_at_login: settings.launch_at_login,
             hide_hotkey: settings.hide_hotkey.display(ModifierWords::current()),
             excluded_applications: settings.excluded_applications.clone(),
@@ -499,6 +501,10 @@ impl SettingsView {
             (
                 form::LAUNCH_ID.to_string(),
                 RowValue::Bool(self.launch_at_login),
+            ),
+            (
+                form::SCREEN_PEEK_ID.to_string(),
+                RowValue::Bool(self.screen_peek),
             ),
             (form::HOTKEY_ID.to_string(), text(&self.hide_hotkey)),
             (form::CHARACTER_ID.to_string(), text(&self.character)),

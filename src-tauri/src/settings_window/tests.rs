@@ -316,6 +316,10 @@ mod settings_event_tests {
             self.note("open_action_log")
         }
 
+        fn peek_now(&self) -> Result<(), String> {
+            self.note("peek_now")
+        }
+
         fn spawn(&self, character: String, name: String) {
             let _ = self.note(&format!("spawn {character} as {name}"));
         }
@@ -355,6 +359,20 @@ mod settings_event_tests {
             Ok(SettingsEventResponse::Nothing)
         );
         assert_eq!(session.ran(), ["open_action_log"]);
+    }
+
+    /// Like the Action Log, a peek is Rust's to run: it writes the inbox
+    /// file, and the page only hears that nothing redraws.
+    #[test]
+    fn peeking_now_runs_here_and_does_not_cross_to_the_page() {
+        use settings::form::RowOperation;
+
+        let session = Recorded::default();
+        assert_eq!(
+            run_operation(&session, &RowOperation::PeekNow, &no_fields()),
+            Ok(SettingsEventResponse::Nothing)
+        );
+        assert_eq!(session.ran(), ["peek_now"]);
     }
 
     /// `AiDraft` carries neither the name nor the Character, so they

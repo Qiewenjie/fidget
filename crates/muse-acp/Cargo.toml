@@ -15,7 +15,32 @@ name = "fidget-muse-acp"
 path = "src/main.rs"
 
 [dependencies]
+base64 = "0.22"
+# Attachment and screenshot forwarding: decode whatever arrives
+# (jpeg/png/gif/webp), re-encode JPEG under the bridge's 2 MiB cap.
+# No default formats beyond those four; the adapter never writes files.
+image = { version = "0.25", default-features = false, features = [
+  "jpeg",
+  "png",
+  "gif",
+  "webp",
+] }
 serde_json = "1"
 
+[target.'cfg(windows)'.dependencies]
+# Perception on Windows: BitBlt screenshot of the virtual screen,
+# RegisterHotKey for Ctrl+Alt+A, lock/fullscreen checks. Same major
+# version the shell already pins so the lockfile keeps one copy.
+windows-sys = { version = "0.101", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_System_StationsAndDesktops",
+  "Win32_System_SystemInformation",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
 [lints.rust]
-unsafe_code = "forbid"
+# Deny, not forbid: the Windows perception module needs Win32 FFI and
+# opts back in with a scoped #[allow(unsafe_code)] on that module only.
+unsafe_code = "deny"

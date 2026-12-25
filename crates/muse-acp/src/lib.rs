@@ -16,20 +16,30 @@
 //! `MUSE_BRIDGE_CONFIG`), and every field can be overridden by environment:
 //! `MUSE_BRIDGE_ADDR`, `MUSE_BRIDGE_SESSION`, `MUSE_BRIDGE_WAIT_SECS`.
 //!
-//! v1 scope: chat only. The MCP servers Fidget hands to `session/new` are
-//! accepted and ignored, so Fidget's action tools (`play_behavior`, `move`,
-//! ...) do not reach Muse through this adapter yet. The character still
-//! idles, perches and reacts locally; it just cannot be steered by tool
-//! calls from the Muse side.
+//! The MCP servers Fidget hands to `session/new` are accepted and
+//! ignored, so Fidget's action tools (`play_behavior`, `move`, ...) do
+//! not reach Muse through this adapter yet. The character still idles,
+//! perches and reacts locally; it just cannot be steered by tool calls
+//! from the Muse side.
+//!
+//! Perception lives in [`perception`]: image attachments on a prompt,
+//! a daytime screen peek, Ctrl+Alt+A, and files dropped on the pet all
+//! reach the bridge as an `image` field, and the reply is spoken as an
+//! inbound chunk outside any turn. `MUSE_ACP_PERCEPTION=0` turns the
+//! background threads off.
 
+mod imaging;
+mod perception;
+
+use imaging::{decode_base64, prepare_image, BridgeImage};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 /// Where the gadget bridge listens when nothing overrides it.
 pub const DEFAULT_ADDR: &str = "127.0.0.1:18766";
@@ -48,6 +58,13 @@ pub struct Config {
     pub addr: String,
     pub session_id: Option<String>,
     pub wait_secs: u64,
+    /// Fidget's data directory (`FIDGET_DATA_DIR`): where perception
+    /// reads `settings.json`, watches for inbox files and writes its
+    /// status. `None` disables perception; chat still works.
+    pub data_dir: Option<PathBuf>,
+    /// Background perception threads (peek, hotkey, inbox). On unless
+    /// `MUSE_ACP_PERCEPTION` says otherwise.
+    pub perception: bool,
 }
 
 impl Default for Config {
@@ -56,6 +73,8 @@ impl Default for Config {
             addr: DEFAULT_ADDR.to_string(),
             session_id: None,
             wait_secs: DEFAULT_WAIT_SECS,
+            data_dir: None,
+            perception: true,
         }
     }
 }
@@ -88,6 +107,15 @@ impl Config {
             .filter(|v| *v > 0)
         {
             config.wait_secs = wait;
+        }
+        config.data_dir = env("FIDGET_DATA_DIR")
+            .filter(|v| !v.trim().is_empty())
+            .map(|dir| PathBuf::from(dir.trim()));
+        if let Some(switch) = env("MUSE_ACP_PERCEPTION") {
+            config.perception = !matches!(
+                switch.trim().to_ascii_lowercase().as_str(),
+                "0" | "false" | "off" | "no"
+            );
         }
         config
     }
@@ -132,7 +160,142 @@ struct Pending {
     stream: Mutex<Option<TcpStream>>,
 }
 
+impl Pending {
+    fn new() -> Self {
+        Self {
+            cancelled: Arc::new(AtomicBool::new(false)),
+            stream: Mutex::new(None),
+        }
+    }
+}
+
 type Out = Arc<Mutex<Box<dyn Write + Send>>>;
+
+/// How long a perception reply stays replayable for the Director wake
+/// it triggers. The wake follows the inbound chunk within seconds;
+/// three minutes is generous headroom without letting a stale reply
+/// answer some later, unrelated proactive prompt.
+const PERCEPTION_CACHE_TTL: Duration = Duration::from_secs(180);
+
+/// State shared by the stdio loop, prompt threads and perception
+/// threads.
+pub(crate) struct Shared {
+    pub(crate) out: Out,
+    pub(crate) config: Arc<Config>,
+    pending: Mutex<HashMap<String, Arc<Pending>>>,
+    /// Serializes every bridge dial, prompt turns and perception
+    /// alike: the side chat takes one request at a time, and two
+    /// in-flight requests would interleave replies.
+    pub(crate) bridge_lock: Mutex<()>,
+    /// The most recent ACP session, which is where inbound perception
+    /// chunks are addressed. `None` until Fidget opens a session.
+    latest_session: Mutex<Option<String>>,
+    /// The last perception reply, held for the proactive prompt the
+    /// inbound chunk triggers. See `take_cached_reply`.
+    perception_cache: Mutex<Option<(Instant, String)>>,
+    /// A manual peek is queued or dialing; extra presses are ignored.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) manual_peek_busy: AtomicBool,
+}
+
+impl Shared {
+    fn new(out: Out, config: Arc<Config>) -> Self {
+        Self {
+            out,
+            config,
+            pending: Mutex::new(HashMap::new()),
+            bridge_lock: Mutex::new(()),
+            latest_session: Mutex::new(None),
+            perception_cache: Mutex::new(None),
+            manual_peek_busy: AtomicBool::new(false),
+        }
+    }
+
+    pub(crate) fn session(&self) -> Option<String> {
+        self.latest_session
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+    }
+
+    fn set_session(&self, session_id: &str) {
+        *self
+            .latest_session
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = Some(session_id.to_string());
+    }
+
+    fn clear_session(&self, session_id: &str) {
+        let mut guard = self
+            .latest_session
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        if guard.as_deref() == Some(session_id) {
+            *guard = None;
+        }
+    }
+
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn prompt_in_flight(&self) -> bool {
+        !self
+            .pending
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .is_empty()
+    }
+
+    pub(crate) fn cache_reply(&self, reply: &str) {
+        *self
+            .perception_cache
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = Some((Instant::now(), reply.to_string()));
+    }
+
+    /// The cached perception reply, if this prompt is the Director
+    /// wake the inbound chunk triggered. A wake carries no typed line,
+    /// so a prompt containing `they said:` is the person actually
+    /// speaking and must dial the bridge for real — and must not eat
+    /// the cache, which the wake may still be coming for. The cache
+    /// is single-use: replaying it twice would double-speak.
+    fn take_cached_reply(&self, prompt: &str, now: Instant) -> Option<String> {
+        if prompt.contains("they said:") {
+            return None;
+        }
+        let mut guard = self
+            .perception_cache
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        match guard.take() {
+            Some((at, reply)) if now.saturating_duration_since(at) <= PERCEPTION_CACHE_TTL => {
+                Some(reply)
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Take the bridge lock, polling so a cancelled turn queued behind a
+/// perception dial can still answer `cancelled` promptly instead of
+/// waiting out the dial. `None` means cancelled while waiting.
+pub(crate) fn lock_bridge<'a>(
+    shared: &'a Shared,
+    cancelled: Option<&AtomicBool>,
+) -> Option<MutexGuard<'a, ()>> {
+    loop {
+        match shared.bridge_lock.try_lock() {
+            Ok(guard) => return Some(guard),
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => {
+                return Some(poisoned.into_inner());
+            }
+            Err(std::sync::TryLockError::WouldBlock) => {
+                if cancelled.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+                    return None;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    }
+}
 
 fn say(out: &Out, value: &Value) {
     let mut guard = out.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -151,7 +314,7 @@ fn error(out: &Out, id: &Value, code: i64, message: &str) {
     );
 }
 
-fn chunk(out: &Out, session_id: &str, text: &str) {
+pub(crate) fn chunk(out: &Out, session_id: &str, text: &str) {
     say(
         out,
         &json!({"jsonrpc": "2.0", "method": "session/update", "params": {
@@ -164,11 +327,29 @@ fn chunk(out: &Out, session_id: &str, text: &str) {
     );
 }
 
-/// The text of an ACP prompt: every text block, joined. Non-text blocks
-/// (images, resources) are named so Muse knows something was attached
-/// instead of silently dropping it; forwarding the bytes is future work.
-pub fn prompt_text(params: &Value) -> String {
+/// An ACP prompt split for the bridge: the text to send, and the one
+/// image the bridge can carry alongside it.
+pub struct PromptParts {
+    pub text: String,
+    pub image: Option<BridgeImage>,
+}
+
+/// Split an ACP prompt. Text blocks join; the first image block (or
+/// image resource) is decoded and prepared for the bridge's `image`
+/// field, further images are named in the text; text resources are
+/// quoted (capped, so a dropped log cannot flood the side chat);
+/// anything else is named so Muse knows something was attached
+/// instead of it silently vanishing.
+pub fn prompt_parts(params: &Value) -> PromptParts {
+    const MAX_RESOURCE_TEXT_CHARS: usize = 4000;
     let mut parts: Vec<String> = Vec::new();
+    let mut image: Option<BridgeImage> = None;
+    let mut attach =
+        |bytes: &[u8], parts: &mut Vec<String>| match prepare_image(bytes, "attachment") {
+            Some(prepared) if image.is_none() => image = Some(prepared),
+            Some(_) => parts.push("[还有一张图片，没能一起发过去]".to_string()),
+            None => parts.push("[图片附件没能读出来]".to_string()),
+        };
     if let Some(blocks) = params.get("prompt").and_then(Value::as_array) {
         for block in blocks {
             match block.get("type").and_then(Value::as_str) {
@@ -177,21 +358,110 @@ pub fn prompt_text(params: &Value) -> String {
                         parts.push(text.to_string());
                     }
                 }
+                Some("image") => {
+                    let bytes = block
+                        .get("data")
+                        .and_then(Value::as_str)
+                        .and_then(decode_base64)
+                        .or_else(|| {
+                            block
+                                .get("uri")
+                                .and_then(Value::as_str)
+                                .and_then(file_uri_path)
+                                .and_then(|path| std::fs::read(path).ok())
+                        });
+                    match bytes {
+                        Some(bytes) => attach(&bytes, &mut parts),
+                        None => parts.push("[图片附件没能读出来]".to_string()),
+                    }
+                }
+                Some("resource") => {
+                    let resource = block.get("resource").cloned().unwrap_or(Value::Null);
+                    let uri = resource
+                        .get("uri")
+                        .and_then(Value::as_str)
+                        .unwrap_or("附件");
+                    let mime = resource
+                        .get("mimeType")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    if let Some(text) = resource.get("text").and_then(Value::as_str) {
+                        let quoted: String = text.chars().take(MAX_RESOURCE_TEXT_CHARS).collect();
+                        let note = if text.chars().count() > MAX_RESOURCE_TEXT_CHARS {
+                            "（太长了，只截了前面一部分）"
+                        } else {
+                            ""
+                        };
+                        parts.push(format!("[附件 {uri}]{note}\n{quoted}"));
+                    } else if mime.starts_with("image/") {
+                        match resource
+                            .get("blob")
+                            .and_then(Value::as_str)
+                            .and_then(decode_base64)
+                        {
+                            Some(bytes) => attach(&bytes, &mut parts),
+                            None => parts.push("[图片附件没能读出来]".to_string()),
+                        }
+                    } else {
+                        parts.push(format!("[附件 {uri}]"));
+                    }
+                }
+                Some("resource_link") => {
+                    let name = block
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .or_else(|| block.get("uri").and_then(Value::as_str))
+                        .unwrap_or("附件");
+                    parts.push(format!("[附件：{name}]"));
+                }
                 Some(other) => parts.push(format!("[attached {other} content]")),
                 None => {}
             }
         }
     }
-    parts.join("\n")
+    let mut text = parts.join("\n");
+    if image.is_some() && text.trim().is_empty() {
+        // An image with no words still needs a message: the bridge
+        // rejects an empty one, and Muse should know who sent it.
+        text = "（文杰发了一张图片给你看）".to_string();
+    }
+    PromptParts { text, image }
+}
+
+/// The text of an ACP prompt, attachments aside. Kept for callers that
+/// only need the words (the cache check, tests).
+pub fn prompt_text(params: &Value) -> String {
+    prompt_parts(params).text
+}
+
+/// A `file://` URI as a local path, for image blocks that reference a
+/// file instead of carrying base64. Only the plain forms Fidget would
+/// produce: no percent-decoding beyond the common escapes.
+fn file_uri_path(uri: &str) -> Option<PathBuf> {
+    let rest = uri.strip_prefix("file://")?;
+    let path = rest.strip_prefix("localhost").unwrap_or(rest);
+    if path.is_empty() {
+        return None;
+    }
+    // Windows drive form file:///C:/... loses one slash.
+    let path = match path.as_bytes() {
+        [b'/', drive, b':', ..] if drive.is_ascii_alphabetic() => &path[1..],
+        _ => path,
+    };
+    Some(PathBuf::from(path.replace("%20", " ")))
 }
 
 /// The bridge request line for one turn. `session_id` is omitted entirely
 /// when unconfigured, so the bridge falls back to its own default session
-/// rather than being handed an empty string to reject.
-pub fn bridge_request(config: &Config, message: &str) -> Value {
+/// rather than being handed an empty string to reject. `image` is the
+/// verified attachment shape, present only when there is one.
+pub fn bridge_request(config: &Config, message: &str, image: Option<&BridgeImage>) -> Value {
     let mut request = json!({"message": message, "wait": config.wait_secs});
     if let Some(session_id) = &config.session_id {
         request["session_id"] = json!(session_id);
+    }
+    if let Some(image) = image {
+        request["image"] = image.to_json();
     }
     request
 }
@@ -227,7 +497,12 @@ pub fn bridge_reply(line: &str) -> Result<String, String> {
 /// One round trip to the bridge. The socket gets a read timeout a little
 /// past `wait`, because the bridge answers at `wait` with whatever it has;
 /// a socket that outlives that by minutes is a hung bridge, not a long task.
-fn ask_bridge(config: &Config, message: &str, pending: &Pending) -> Result<String, String> {
+pub(crate) fn ask_bridge(
+    config: &Config,
+    message: &str,
+    image: Option<&BridgeImage>,
+    pending: &Pending,
+) -> Result<String, String> {
     let stream = TcpStream::connect(&config.addr)
         .map_err(|why| format!("cannot reach Muse bridge at {}: {why}", config.addr))?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(config.wait_secs + 30)));
@@ -241,7 +516,7 @@ fn ask_bridge(config: &Config, message: &str, pending: &Pending) -> Result<Strin
     let mut writer = stream
         .try_clone()
         .map_err(|why| format!("Muse bridge socket: {why}"))?;
-    let line = format!("{}\n", bridge_request(config, message));
+    let line = format!("{}\n", bridge_request(config, message, image));
     writer
         .write_all(line.as_bytes())
         .and_then(|()| writer.flush())
@@ -282,8 +557,8 @@ fn ask_bridge(config: &Config, message: &str, pending: &Pending) -> Result<Strin
 /// read while a long Muse task is still running.
 pub fn run(config: Config) {
     let out: Out = Arc::new(Mutex::new(Box::new(std::io::stdout())));
-    let config = Arc::new(config);
-    let pending: Arc<Mutex<HashMap<String, Arc<Pending>>>> = Arc::new(Mutex::new(HashMap::new()));
+    let shared = Arc::new(Shared::new(out.clone(), Arc::new(config)));
+    perception::start(shared.clone());
     let next_session = AtomicU64::new(1);
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
@@ -311,6 +586,9 @@ pub fn run(config: Config) {
                         // handed either way (see the crate docs).
                         "agentCapabilities": {
                             "loadSession": true,
+                            // Image blocks are forwarded to the bridge;
+                            // embedded text resources are quoted.
+                            "promptCapabilities": {"image": true, "embeddedContext": true},
                             "mcpCapabilities": {"http": false, "sse": false},
                         },
                         "authMethods": [],
@@ -319,11 +597,31 @@ pub fn run(config: Config) {
             }
             Some("session/new") => {
                 let n = next_session.fetch_add(1, Ordering::SeqCst);
-                result(&out, &id, json!({"sessionId": format!("muse-{n}")}));
+                let session_id = format!("muse-{n}");
+                shared.set_session(&session_id);
+                result(&out, &id, json!({"sessionId": session_id}));
             }
             // Nothing to replay: history is in the Muse side chat, and
             // replaying it here would make the pet re-speak old turns.
-            Some("session/load") | Some("session/close") | Some("authenticate") => {
+            // Load and close still track which session perception
+            // should address.
+            Some("session/load") => {
+                if let Some(session_id) =
+                    message.pointer("/params/sessionId").and_then(Value::as_str)
+                {
+                    shared.set_session(session_id);
+                }
+                result(&out, &id, json!({}));
+            }
+            Some("session/close") => {
+                if let Some(session_id) =
+                    message.pointer("/params/sessionId").and_then(Value::as_str)
+                {
+                    shared.clear_session(session_id);
+                }
+                result(&out, &id, json!({}));
+            }
+            Some("authenticate") => {
                 result(&out, &id, json!({}));
             }
             Some("session/set_config_option") => {
@@ -338,23 +636,34 @@ pub fn run(config: Config) {
                     .and_then(Value::as_str)
                     .unwrap_or("muse-1")
                     .to_string();
-                let text = prompt_text(&params);
-                let turn = Arc::new(Pending {
-                    cancelled: Arc::new(AtomicBool::new(false)),
-                    stream: Mutex::new(None),
-                });
-                pending
+                shared.set_session(&session_id);
+                let PromptParts { text, image } = prompt_parts(&params);
+                let turn = Arc::new(Pending::new());
+                shared
+                    .pending
                     .lock()
                     .unwrap_or_else(|p| p.into_inner())
                     .insert(session_id.clone(), turn.clone());
-                let (out, config, pending) = (out.clone(), config.clone(), pending.clone());
+                let (out, shared) = (out.clone(), shared.clone());
                 std::thread::spawn(move || {
-                    let outcome = if text.trim().is_empty() {
-                        Err("empty prompt".to_string())
-                    } else {
-                        ask_bridge(&config, &text, &turn)
-                    };
-                    pending
+                    // The Director wake a perception chunk triggers has
+                    // no typed line; answer it from the cache instead
+                    // of dialing again and speaking twice.
+                    let outcome =
+                        if let Some(reply) = shared.take_cached_reply(&text, Instant::now()) {
+                            Ok(reply)
+                        } else if text.trim().is_empty() && image.is_none() {
+                            Err("empty prompt".to_string())
+                        } else {
+                            match lock_bridge(&shared, Some(&turn.cancelled)) {
+                                Some(_guard) => {
+                                    ask_bridge(&shared.config, &text, image.as_ref(), &turn)
+                                }
+                                None => Err("cancelled".to_string()),
+                            }
+                        };
+                    shared
+                        .pending
                         .lock()
                         .unwrap_or_else(|p| p.into_inner())
                         .remove(&session_id);
@@ -381,7 +690,8 @@ pub fn run(config: Config) {
                     .pointer("/params/sessionId")
                     .and_then(Value::as_str)
                     .unwrap_or("");
-                let turn = pending
+                let turn = shared
+                    .pending
                     .lock()
                     .unwrap_or_else(|p| p.into_inner())
                     .get(session_id)
@@ -479,17 +789,47 @@ mod tests {
 
     #[test]
     fn request_omits_an_unconfigured_session() {
-        let bare = bridge_request(&Config::default(), "hi");
+        let bare = bridge_request(&Config::default(), "hi", None);
         assert_eq!(bare["message"], json!("hi"));
         assert!(bare.get("session_id").is_none());
+        assert!(bare.get("image").is_none());
         let configured = bridge_request(
             &Config {
                 session_id: Some("abc".into()),
                 ..Config::default()
             },
             "hi",
+            None,
         );
         assert_eq!(configured["session_id"], json!("abc"));
+    }
+
+    #[test]
+    fn request_carries_the_image_in_the_verified_shape() {
+        let image = BridgeImage {
+            mime_type: "image/jpeg".into(),
+            data_base64: "aGVsbG8=".into(),
+            filename: "screen.jpg".into(),
+        };
+        let request = bridge_request(&Config::default(), "look", Some(&image));
+        assert_eq!(
+            request["image"],
+            json!({
+                "mime_type": "image/jpeg",
+                "data_base64": "aGVsbG8=",
+                "filename": "screen.jpg",
+            })
+        );
+    }
+
+    #[test]
+    fn perception_config_comes_from_the_environment() {
+        let config = Config::resolve(&env_of(&[("FIDGET_DATA_DIR", "/data/fidget")]));
+        assert_eq!(config.data_dir, Some(PathBuf::from("/data/fidget")));
+        assert!(config.perception);
+        let off = Config::resolve(&env_of(&[("MUSE_ACP_PERCEPTION", "0")]));
+        assert!(!off.perception);
+        assert_eq!(off.data_dir, None);
     }
 
     #[test]
@@ -505,16 +845,107 @@ mod tests {
         assert!(bridge_reply("not json").is_err());
     }
 
+    /// A real 1x1 PNG, so attachment extraction exercises the decode
+    /// and passthrough path rather than a placeholder.
+    const TINY_PNG_BASE64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+
     #[test]
-    fn prompt_text_joins_text_and_names_attachments() {
+    fn prompt_parts_forward_the_image_and_drop_the_placeholder() {
         let params = json!({"sessionId": "muse-1", "prompt": [
             {"type": "text", "text": "first"},
-            {"type": "image", "data": "...", "mimeType": "image/png"},
+            {"type": "image", "data": TINY_PNG_BASE64, "mimeType": "image/png"},
             {"type": "text", "text": "second"},
         ]});
+        let parts = prompt_parts(&params);
+        assert_eq!(parts.text, "first\nsecond");
+        assert!(!parts.text.contains("[attached image content]"));
+        let image = parts.image.expect("image forwarded");
+        assert_eq!(image.mime_type, "image/png");
+        assert_eq!(image.data_base64, TINY_PNG_BASE64);
+    }
+
+    #[test]
+    fn prompt_parts_name_extra_and_broken_images() {
+        let params = json!({"prompt": [
+            {"type": "image", "data": TINY_PNG_BASE64, "mimeType": "image/png"},
+            {"type": "image", "data": TINY_PNG_BASE64, "mimeType": "image/png"},
+            {"type": "image", "data": "not!base64", "mimeType": "image/png"},
+        ]});
+        let parts = prompt_parts(&params);
+        assert!(parts.image.is_some());
+        assert!(parts.text.contains("还有一张图片"), "{}", parts.text);
+        assert!(parts.text.contains("没能读出来"), "{}", parts.text);
+    }
+
+    #[test]
+    fn an_image_only_prompt_still_has_a_message() {
+        let params = json!({"prompt": [
+            {"type": "image", "data": TINY_PNG_BASE64, "mimeType": "image/png"},
+        ]});
+        let parts = prompt_parts(&params);
+        assert!(parts.image.is_some());
+        assert!(!parts.text.trim().is_empty());
+    }
+
+    #[test]
+    fn prompt_parts_quote_text_resources_and_name_links() {
+        let params = json!({"prompt": [
+            {"type": "resource", "resource": {
+                "uri": "file:///tmp/note.txt", "mimeType": "text/plain",
+                "text": "quoted words",
+            }},
+            {"type": "resource_link", "uri": "file:///tmp/a.zip", "name": "a.zip"},
+        ]});
+        let parts = prompt_parts(&params);
+        assert!(parts.image.is_none());
+        assert!(parts.text.contains("quoted words"), "{}", parts.text);
+        assert!(parts.text.contains("a.zip"), "{}", parts.text);
+    }
+
+    fn shared_for_test() -> Shared {
+        Shared::new(
+            Arc::new(Mutex::new(Box::new(std::io::sink()))),
+            Arc::new(Config::default()),
+        )
+    }
+
+    #[test]
+    fn cached_reply_answers_only_the_wake_and_only_once() {
+        let shared = shared_for_test();
+        shared.cache_reply("behavior: wave\n看到你了");
+        // The person typing is not the wake, and must not eat the cache.
         assert_eq!(
-            prompt_text(&params),
-            "first\n[attached image content]\nsecond"
+            shared.take_cached_reply("they said: hello", Instant::now()),
+            None
         );
+        assert_eq!(
+            shared.take_cached_reply("proactive wake, no typed line", Instant::now()),
+            Some("behavior: wave\n看到你了".to_string())
+        );
+        // Single use: a second wake dials the bridge for real.
+        assert_eq!(
+            shared.take_cached_reply("another wake", Instant::now()),
+            None
+        );
+    }
+
+    #[test]
+    fn cached_reply_expires() {
+        let shared = shared_for_test();
+        shared.cache_reply("stale");
+        let later = Instant::now() + PERCEPTION_CACHE_TTL + Duration::from_secs(1);
+        assert_eq!(shared.take_cached_reply("wake", later), None);
+    }
+
+    #[test]
+    fn session_tracking_follows_open_and_close() {
+        let shared = shared_for_test();
+        assert_eq!(shared.session(), None);
+        shared.set_session("muse-1");
+        assert_eq!(shared.session().as_deref(), Some("muse-1"));
+        shared.clear_session("muse-2");
+        assert_eq!(shared.session().as_deref(), Some("muse-1"));
+        shared.clear_session("muse-1");
+        assert_eq!(shared.session(), None);
     }
 }

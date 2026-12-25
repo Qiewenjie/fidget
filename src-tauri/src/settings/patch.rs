@@ -25,6 +25,8 @@ pub struct SettingsPatch {
     pub trace_bubble: Option<bool>,
     pub capturable: Option<bool>,
     #[serde(default)]
+    pub screen_peek: Option<bool>,
+    #[serde(default)]
     pub use_accessibility: Option<bool>,
     #[serde(default)]
     pub use_window_names: Option<bool>,
@@ -113,6 +115,9 @@ pub enum BoolField {
     /// no exclusion API (ADR-0024), but the row is present and the patch field
     /// is ungated.
     Capturable,
+    /// The adapter's scheduled screen peeks. Default on; the adapter
+    /// re-reads the file field every round.
+    ScreenPeek,
     // The consent rows. All three platforms offer WindowNames; Accessibility is
     // macOS only. The patch fields are not gated; the file carries them.
     #[cfg(target_os = "macos")]
@@ -182,6 +187,7 @@ impl SettingsPatch {
             BoolField::PiProjectMcp => self.completer.pi_project_mcp = Some(value),
             BoolField::HarnessMemory => self.completer.harness_memory = Some(value),
             BoolField::Capturable => self.capturable = Some(value),
+            BoolField::ScreenPeek => self.screen_peek = Some(value),
             #[cfg(target_os = "macos")]
             BoolField::UseAccessibility => self.use_accessibility = Some(value),
             BoolField::UseWindowNames => self.use_window_names = Some(value),

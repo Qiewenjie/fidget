@@ -422,7 +422,7 @@ fn build_overlay(
     // WebView2 spawned here inherits ignore Ctrl+C, including a display that
     // arrives after the quit handler is already installed.
     let _spawned_ctrl_c = platform::SpawnedCtrlC::hold();
-    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
         .title("Fidget")
         .transparent(true)
         .decorations(false)
@@ -446,8 +446,35 @@ fn build_overlay(
             {
                 eprintln!("{line}");
             }
-        })
-        .build()?;
+        });
+    // Drag-and-drop is on by default on every platform (tao's Windows
+    // `drag_and_drop` and the webview handler both default true, and the
+    // config sets no `dragDropEnabled: false`); say so on Windows anyway,
+    // because dropping a file on the sprite is a feature now, not a default
+    // to drift.
+    #[cfg(windows)]
+    let builder = builder.drag_and_drop(true);
+    let window = builder.build()?;
+
+    // Files dropped on the sprite go to the adapter through the perception
+    // inbox. The overlay is fullscreen and click-through outside the
+    // sprite's region, so only a drop that lands on the sprite reaches
+    // here — which is the gesture the settings help describes. Writing the
+    // request is the whole job; it runs off the event callback so a slow
+    // disk cannot stall the window.
+    window.on_window_event(|event| {
+        if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+            if paths.is_empty() {
+                return;
+            }
+            let paths = paths.clone();
+            std::thread::spawn(move || {
+                if let Err(why) = crate::perception::request_drop(&paths) {
+                    eprintln!("overlay: dropped files could not reach the inbox: {why}");
+                }
+            });
+        }
+    });
 
     // On Linux/GTK, the GdkWindow handle is unavailable until realize (at
     // show). On Windows/macOS, the native handle exists while hidden.

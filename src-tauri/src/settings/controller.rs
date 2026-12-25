@@ -434,6 +434,34 @@ mod tests {
         });
     }
 
+    /// The perception rows: the switch is an immediate checkbox write, and
+    /// the button is an operation the surface runs, like the Action Log.
+    #[test]
+    fn the_perception_rows_write_and_run() {
+        model::tests::with_env(None, None, None, || {
+            let view = director_view();
+            let description = form::describe();
+            let draft = AiDraft::live(&description);
+            let mut expected = SettingsPatch::default();
+            expected.set_bool(crate::settings::BoolField::ScreenPeek, false);
+            assert_eq!(
+                handle(
+                    &Event::SetBool {
+                        id: form::SCREEN_PEEK_ID.into(),
+                        value: false,
+                    },
+                    &draft,
+                    &view
+                ),
+                Outcome::Apply(expected)
+            );
+            assert_eq!(
+                handle(&press(form::PEEK_NOW_ID), &draft, &view),
+                Outcome::Run(form::RowOperation::PeekNow)
+            );
+        });
+    }
+
     #[test]
     fn a_row_marked_batched_in_the_form_reaches_the_applied_patch() {
         model::tests::with_env(None, None, None, || {

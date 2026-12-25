@@ -151,7 +151,7 @@ const HEADINGS = {
   在场: ["语言", "勿扰模式", "隐藏", "启动"],
   角色: ["角色", "实例"],
   AI: ["AI", "AI 来源", "Harness", "模型 / API", "BYO - 把已有 Harness 指向 Fidget", "上一轮用户输入"],
-  隐私: ["小家伙能看到什么", "排除的应用"],
+  隐私: ["小家伙能看到什么", "排除的应用", "感知"],
   保持唤醒: ["唤醒选项"],
   开发: ["跟踪", "空白 AI", "HTTP 限制", "Harness 连接", "快捷消息", "操作日志"],
   聊天: ["外观"],
@@ -318,6 +318,14 @@ test("a row whose id is not its field name still draws the value the snapshot ca
     const privacy = tab(MODEL_API, "隐私");
     assert.equal(byId(privacy, "excluded").value, "Keynote\nzoom.us");
     assert.equal(byId(privacy, "consent_accessibility").value, true);
+    assert.equal(byId(privacy, "screen_peek").value, true);
+    assert.deepEqual(byId(privacy, "peek_now"), {
+      role: "button",
+      id: "peek_now",
+      label: "立即偷看一次",
+      value: null,
+      frozen: false,
+    });
   }
 
   assert.equal(byId(tab(MODEL_API, "开发"), "director_timeout_secs").value, "30");

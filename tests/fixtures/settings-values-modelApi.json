@@ -60,6 +60,7 @@
   "payload": "Ambient wake for bmo, 3 behaviors, 412 tokens.",
   "pi_project_mcp": true,
   "proactive": true,
+  "screen_peek": true,
   "sound": true,
   "trace_director": true,
   "trace_engine": false,

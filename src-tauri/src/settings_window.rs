@@ -296,6 +296,7 @@ fn respond(
 /// seam a test cannot see a press that reaches no method at all.
 trait Operations {
     fn open_action_log(&self) -> Result<(), String>;
+    fn peek_now(&self) -> Result<(), String>;
     fn spawn(&self, character: String, name: String);
     fn dismiss(&self, id: String);
 }
@@ -303,6 +304,10 @@ trait Operations {
 impl Operations for settings::SettingsSession {
     fn open_action_log(&self) -> Result<(), String> {
         settings::SettingsSession::open_action_log(self)
+    }
+
+    fn peek_now(&self) -> Result<(), String> {
+        settings::SettingsSession::peek_now(self)
     }
 
     fn spawn(&self, character: String, name: String) {
@@ -343,6 +348,9 @@ fn run_operation(
         RowOperation::OpenActionLog => session
             .open_action_log()
             .map(|()| SettingsEventResponse::Nothing),
+        // The adapter answers in a bubble when it has looked; the page has
+        // nothing to redraw for the press itself.
+        RowOperation::PeekNow => session.peek_now().map(|()| SettingsEventResponse::Nothing),
         // Nothing to redraw yet: the frame loop owns the roster and pushes
         // `settings-refresh` on the tick that spawns the Instance.
         RowOperation::Spawn => {

@@ -132,6 +132,7 @@ fn the_settings_view_is_what_the_window_shows() {
         trace_bubble: false,
         director_blank: false,
         capturable: true,
+        screen_peek: false,
         chat_ui: "minimal".into(),
         chat_appearance: ChatAppearance::System,
         language: String::new(),
@@ -164,6 +165,7 @@ fn the_settings_view_is_what_the_window_shows() {
     assert!(!view.sound);
     assert!(view.hidden);
     assert!(!view.hide_in_fullscreen);
+    assert!(!view.screen_peek);
     assert_eq!(
         view.hide_hotkey,
         match ModifierWords::current() {

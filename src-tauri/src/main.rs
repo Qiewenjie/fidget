@@ -56,6 +56,7 @@ mod model;
 mod names_hint;
 mod overlay_window;
 mod package;
+mod perception;
 mod pi_mcp;
 mod pill_focus;
 mod platform;

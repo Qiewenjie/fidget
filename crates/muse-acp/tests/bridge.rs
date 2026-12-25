@@ -45,15 +45,25 @@ struct Adapter {
 
 impl Adapter {
     fn spawn(bridge_addr: &str) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_fidget-muse-acp"))
+        Self::spawn_with_data_dir(bridge_addr, None)
+    }
+
+    fn spawn_with_data_dir(bridge_addr: &str, data_dir: Option<&std::path::Path>) -> Self {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_fidget-muse-acp"));
+        command
             .env("MUSE_BRIDGE_ADDR", bridge_addr)
             .env("MUSE_BRIDGE_SESSION", "test-side-chat")
             .env("MUSE_BRIDGE_WAIT_SECS", "60")
+            // Perception must never pick up the developer's real data
+            // directory; only the drop test opts in, with a temp dir.
+            .env_remove("FIDGET_DATA_DIR")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
+            .stderr(Stdio::null());
+        if let Some(data_dir) = data_dir {
+            command.env("FIDGET_DATA_DIR", data_dir);
+        }
+        let mut child = command.spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
         let stdout = BufReader::new(child.stdout.take().unwrap());
         Self {
@@ -196,6 +206,104 @@ fn an_unreachable_bridge_is_an_error_not_a_login_flow() {
             .contains("cannot reach Muse bridge"),
         "got {done}"
     );
+}
+
+#[test]
+fn an_image_attachment_reaches_the_bridge_as_an_image_field() {
+    let (addr, requests) = fake_bridge("wave\nnice picture", Duration::ZERO);
+    let mut adapter = Adapter::spawn(&addr);
+    let session = adapter.handshake();
+
+    // A real 1x1 PNG: forwarded untouched, no placeholder in the text.
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+    adapter.send(
+        &json!({"jsonrpc": "2.0", "id": 3, "method": "session/prompt", "params": {
+            "sessionId": session,
+            "prompt": [
+                {"type": "text", "text": "look at this"},
+                {"type": "image", "data": png, "mimeType": "image/png"},
+            ],
+        }}),
+    );
+    let _update = adapter.read();
+    let done = adapter.read();
+    assert_eq!(done["result"]["stopReason"], json!("end_turn"));
+
+    let request = requests.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(request["message"], json!("look at this"));
+    assert_eq!(request["image"]["mime_type"], json!("image/png"));
+    assert_eq!(request["image"]["data_base64"], json!(png));
+    assert_eq!(request["image"]["filename"], json!("attachment.png"));
+}
+
+#[test]
+fn a_dropped_file_speaks_inbound_and_the_wake_replays_the_cache() {
+    let (addr, requests) = fake_bridge("wave\nsaw the file", Duration::ZERO);
+    let data_dir = std::env::temp_dir().join(format!("muse-acp-drop-{}", std::process::id()));
+    std::fs::create_dir_all(&data_dir).unwrap();
+    let note = data_dir.join("note.txt");
+    std::fs::write(&note, "dropped words").unwrap();
+
+    let mut adapter = Adapter::spawn_with_data_dir(&addr, Some(&data_dir));
+    let session = adapter.handshake();
+
+    // The app writes the drop request; the adapter speaks the reply
+    // as an inbound chunk outside any turn.
+    std::fs::write(
+        data_dir.join("perception-inbox-test.json"),
+        json!({"kind": "drop", "paths": [note.to_str().unwrap()]}).to_string(),
+    )
+    .unwrap();
+    let inbound = adapter.read();
+    assert_eq!(inbound["method"], json!("session/update"));
+    assert_eq!(inbound["params"]["sessionId"], json!(session));
+    assert_eq!(
+        inbound["params"]["update"]["content"]["text"],
+        json!("wave\nsaw the file")
+    );
+    let request = requests.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(
+        request["message"]
+            .as_str()
+            .unwrap()
+            .contains("dropped words"),
+        "got {request}"
+    );
+
+    // The Director wake that chunk triggers carries no typed line;
+    // it is answered from the cache, without a second bridge dial.
+    adapter.send(
+        &json!({"jsonrpc": "2.0", "id": 4, "method": "session/prompt", "params": {
+            "sessionId": session,
+            "prompt": [{"type": "text", "text": "proactive wake"}],
+        }}),
+    );
+    let replay = adapter.read();
+    assert_eq!(
+        replay["params"]["update"]["content"]["text"],
+        json!("wave\nsaw the file")
+    );
+    let done = adapter.read();
+    assert_eq!(done["result"]["stopReason"], json!("end_turn"));
+    assert!(
+        requests.recv_timeout(Duration::from_millis(300)).is_err(),
+        "the wake must not dial the bridge again"
+    );
+
+    // A typed line always dials for real.
+    adapter.send(
+        &json!({"jsonrpc": "2.0", "id": 5, "method": "session/prompt", "params": {
+            "sessionId": session,
+            "prompt": [{"type": "text", "text": "they said: hello again"}],
+        }}),
+    );
+    let _update = adapter.read();
+    let done = adapter.read();
+    assert_eq!(done["result"]["stopReason"], json!("end_turn"));
+    let request = requests.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(request["message"], json!("they said: hello again"));
+
+    let _ = std::fs::remove_dir_all(&data_dir);
 }
 
 #[test]

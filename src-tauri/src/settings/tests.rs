@@ -83,6 +83,7 @@ fn a_saved_document_round_trips() {
         trace_bubble: true,
         director_blank: true,
         capturable: true,
+        screen_peek: false,
         chat_ui: "minimal".into(),
         chat_appearance: ChatAppearance::System,
         language: String::new(),
@@ -204,6 +205,10 @@ fn a_partial_document_fills_missing_keys_from_defaults() {
     assert!(settings.director_base_url.is_empty());
     assert!(settings.director_model.is_empty());
     assert!(settings.pi_project_mcp);
+    assert!(
+        settings.screen_peek,
+        "a file from before the toggle still lets the adapter peek"
+    );
     assert!(
         settings.harness_memory,
         "a file from before the toggle lets the Harness remember"

@@ -290,6 +290,9 @@ impl Settings {
         if let Some(value) = patch.capturable {
             self.capturable = value;
         }
+        if let Some(value) = patch.screen_peek {
+            self.screen_peek = value;
+        }
         if let Some(value) = patch.use_accessibility {
             self.use_accessibility = value;
         }
@@ -455,6 +458,11 @@ pub struct Settings {
     /// is capturable; false excludes it. macOS and Windows read it; the field
     /// is unconditional so the document round-trips on every platform.
     pub capturable: bool,
+    /// The adapter may look at the screen on its own schedule and answer in
+    /// a bubble. The adapter re-reads this field every round, so turning it
+    /// off here stops the next peek; on for a file that predates the field.
+    #[serde(default = "default_true")]
+    pub screen_peek: bool,
     /// Use Accessibility where the OS has granted it. Off does not revoke TCC.
     pub use_accessibility: bool,
     /// Use the window-names consent (ADR-0032) where the OS granted it: Screen
@@ -534,6 +542,7 @@ impl Default for Settings {
             trace_bubble: false,
             director_blank: false,
             capturable: true,
+            screen_peek: true,
             use_accessibility: false,
             use_window_names: false,
             use_input_monitoring: false,
