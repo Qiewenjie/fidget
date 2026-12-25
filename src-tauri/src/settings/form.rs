@@ -1486,7 +1486,7 @@ fn privacy_sections(live: &Live) -> Vec<FormSection> {
                     writes: BoolField::ScreenPeek,
                     batched: false,
                     frozen: false,
-                    help: Some("每隔随机 12–30 分钟、仅在 9:00–21:00 之间，截一张屏发给 Muse 看一眼，它会冒泡回一句。关掉即停。也可以按 Ctrl+Alt+A 手动截图，或把图片拖到小人身上让它识图。".to_string()),
+                    help: Some("每隔随机 12–30 分钟、仅在 9:00–21:00 之间，截一张屏发给 Muse 看一眼，它会冒泡回一句。关掉即停。也可以按 Ctrl+Alt+A 框选截图，框好点「发送给她」（可附一句话），或把图片拖到小人身上让它识图。".to_string()),
                     comment: None,
                     disclosure: None,
                     status: None,

@@ -3,7 +3,7 @@
 //!
 //! Three triggers, one delivery path. A background thread peeks at the
 //! screen every 12–30 minutes during the day (Windows only, gated by
-//! the `screen_peek` setting); Ctrl+Alt+A does the same on demand; and
+//! the `screen_peek` setting); Ctrl+Alt+A opens a region selection on demand; and
 //! the app drops `perception-inbox-*.json` request files into the data
 //! directory for drag-and-drop and its own peek button. Every trigger
 //! dials the bridge with an image (or text, for dropped text files),
@@ -61,7 +61,6 @@ fn peek_prompt() -> String {
 #[cfg_attr(not(windows), allow(dead_code))]
 fn manual_peek_prompt(origin: ManualOrigin) -> String {
     let how = match origin {
-        ManualOrigin::Hotkey => "文杰主动按了快捷键，把他现在的屏幕截给你看",
         ManualOrigin::Inbox => "文杰让你看一眼他现在的屏幕",
     };
     format!(
@@ -74,14 +73,12 @@ fn manual_peek_prompt(origin: ManualOrigin) -> String {
 #[derive(Clone, Copy)]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) enum ManualOrigin {
-    Hotkey,
     Inbox,
 }
 
 impl ManualOrigin {
     fn label(self) -> &'static str {
         match self {
-            ManualOrigin::Hotkey => "hotkey",
             ManualOrigin::Inbox => "inbox peek_now",
         }
     }
@@ -183,6 +180,60 @@ pub(crate) fn manual_peek(shared: &Arc<Shared>, origin: ManualOrigin) {
             }
             shared.manual_peek_busy.store(false, Ordering::SeqCst);
         });
+    }
+}
+
+/// Ctrl+Alt+A: freeze the screen, let the person drag a region and
+/// confirm (the old pet's Flameshot flow), then send just that region
+/// with their optional note. Runs the modal selection on the hotkey
+/// thread; the bridge dial spawns so the hotkey loop is free again
+/// while she answers. Extra presses while selecting or dialing are
+/// ignored, same as manual peeks.
+#[cfg(windows)]
+pub(crate) fn hotkey_select(shared: &Arc<Shared>) {
+    use crate::imaging::prepare_rgb;
+    use crate::selection::{capture_frame, crop_bgra_to_rgb, select_region, selection_prompt};
+    if shared.manual_peek_busy.swap(true, Ordering::SeqCst) {
+        eprintln!("muse-acp: hotkey ignored, a peek/selection is already in flight");
+        return;
+    }
+    let outcome = (|| -> Option<(crate::imaging::BridgeImage, String)> {
+        let frame = match capture_frame() {
+            Ok(frame) => frame,
+            Err(why) => {
+                eprintln!("muse-acp: selection capture failed: {why}");
+                return None;
+            }
+        };
+        let (region, note) = select_region(&frame)?;
+        let rgb = crop_bgra_to_rgb(&frame.bgra, frame.width, frame.height, region)?;
+        let image = prepare_rgb(
+            region.width() as u32,
+            region.height() as u32,
+            rgb,
+            "selection.jpg",
+        )?;
+        eprintln!(
+            "muse-acp: selection {}x{} confirmed, note {} chars",
+            region.width(),
+            region.height(),
+            note.trim().chars().count()
+        );
+        Some((image, selection_prompt(&note, BEHAVIOR_RULE)))
+    })();
+    match outcome {
+        Some((image, prompt)) => {
+            let shared = shared.clone();
+            std::thread::spawn(move || {
+                let _guard = lock_bridge(&shared, None);
+                dial_and_deliver(&shared, "selection", &prompt, Some(&image));
+                shared.manual_peek_busy.store(false, Ordering::SeqCst);
+            });
+        }
+        None => {
+            eprintln!("muse-acp: selection cancelled, nothing sent");
+            shared.manual_peek_busy.store(false, Ordering::SeqCst);
+        }
     }
 }
 
@@ -480,7 +531,7 @@ fn read_text_capped(path: &Path) -> Option<(String, bool)> {
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod win {
-    use super::{manual_peek, write_status, ManualOrigin};
+    use super::write_status;
     use crate::imaging::{prepare_rgb, BridgeImage};
     use crate::Shared;
     use std::path::PathBuf;
@@ -544,8 +595,8 @@ mod win {
                 return;
             }
             if msg.message == WM_HOTKEY && msg.wParam as i32 == HOTKEY_ID {
-                eprintln!("muse-acp: Ctrl+Alt+A pressed");
-                manual_peek(&shared, ManualOrigin::Hotkey);
+                eprintln!("muse-acp: Ctrl+Alt+A pressed, opening selection");
+                super::hotkey_select(&shared);
             }
         }
     }
@@ -898,11 +949,7 @@ mod tests {
 
     #[test]
     fn prompts_fence_off_meta_talk_and_ask_for_behavior() {
-        for prompt in [
-            peek_prompt(),
-            manual_peek_prompt(ManualOrigin::Hotkey),
-            manual_peek_prompt(ManualOrigin::Inbox),
-        ] {
+        for prompt in [peek_prompt(), manual_peek_prompt(ManualOrigin::Inbox)] {
             assert!(prompt.contains("behavior:"), "{prompt}");
             assert!(prompt.contains("emoji"), "{prompt}");
         }

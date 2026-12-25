@@ -30,6 +30,7 @@
 
 mod imaging;
 mod perception;
+mod selection;
 
 use imaging::{decode_base64, prepare_image, BridgeImage};
 use serde_json::{json, Value};
@@ -366,12 +367,7 @@ fn chunk_with_id(out: &Out, session_id: &str, text: &str, message_id: Option<&st
 pub(crate) fn inbound_chunk(out: &Out, session_id: &str, text: &str) {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let n = SEQ.fetch_add(2, Ordering::SeqCst);
-    chunk_with_id(
-        out,
-        session_id,
-        text,
-        Some(&format!("muse-perception-{n}")),
-    );
+    chunk_with_id(out, session_id, text, Some(&format!("muse-perception-{n}")));
     chunk_with_id(
         out,
         session_id,
