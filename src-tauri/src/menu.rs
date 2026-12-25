@@ -88,8 +88,16 @@ pub struct MenuSnapshot<'a> {
     pub possessed: bool,
     pub hidden: bool,
     pub caffeinate: CaffeinateRow,
-    /// A voice call is live; the row offers to hang up instead.
-    pub voice_on: bool,
+    /// Where the voice call stands; the row's label follows it.
+    pub voice: VoiceRow,
+}
+
+/// The voice row's state, mirrored from the adapter's status file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoiceRow {
+    Off,
+    Connecting,
+    On,
 }
 
 /// The caffeinate row. `enabled` is false when every flag is off.
@@ -193,10 +201,10 @@ pub fn describe(snapshot: MenuSnapshot<'_>) -> MenuDescription {
     // names the action the click takes, like possession and hide.
     entries.push(MenuEntry::Item {
         id: VOICE_ID.to_string(),
-        label: if snapshot.voice_on {
-            "挂断通话".to_string()
-        } else {
-            "语音通话".to_string()
+        label: match snapshot.voice {
+            VoiceRow::On => "挂断通话".to_string(),
+            VoiceRow::Connecting => "接通中…（点此取消）".to_string(),
+            VoiceRow::Off => "语音通话".to_string(),
         },
         enabled: true,
     });
@@ -460,7 +468,7 @@ mod tests {
                 on: false,
                 enabled: true,
             },
-            voice_on: false,
+            voice: VoiceRow::Off,
         }
     }
 
@@ -531,6 +539,7 @@ mod tests {
         let sprite = describe(snapshot(&installed, "bmo", false));
         let expected = vec![
             ("聊天…".to_string(), Some(true)),
+            ("语音通话".to_string(), Some(true)),
             ("角色".to_string(), None),
             ("实例".to_string(), None),
             ("保持唤醒".to_string(), Some(true)),
@@ -544,7 +553,7 @@ mod tests {
         let mut tray_snap = snapshot(&installed, "bmo", false);
         tray_snap.surface = MenuSurface::Tray;
         let mut tray_rows = expected.clone();
-        tray_rows.insert(7, ("移到此显示器".to_string(), Some(true)));
+        tray_rows.insert(8, ("移到此显示器".to_string(), Some(true)));
         let tray = describe(tray_snap);
         assert_eq!(top_rows(&tray), tray_rows);
         assert_eq!(

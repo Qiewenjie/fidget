@@ -353,6 +353,7 @@ fn only_the_bubble_owner_is_told_the_line_the_indicator_and_the_cue() {
         frame_index: 0,
         mirror: 1,
         dialogue: Some("Yare yare daze.".to_string()),
+        dialogue_real: false,
         thinking: true,
         asking: true,
         hovered: true,

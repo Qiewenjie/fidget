@@ -101,6 +101,7 @@ pub(crate) fn start(shared: Arc<Shared>) {
         let shared = shared.clone();
         std::thread::spawn(move || say_loop(shared));
     }
+    start_voice_standby(&data_dir);
     #[cfg(windows)]
     {
         let (shared, data_dir) = (shared.clone(), data_dir.clone());
@@ -430,10 +431,42 @@ fn inbox_loop(shared: Arc<Shared>, data_dir: PathBuf) {
 /// the old pet's voice process (`bridge.py voice`, musegadget
 /// cmd_voice_call: no wake word, 120s idle hangup, 1800s cap — all
 /// inside that process). Her spoken lines come back on the old pet
-/// command port as `{"say": ...}` and bubble through `say_loop`.
+/// command port as `{"say": ...}` and bubble through `say_loop`;
+/// `{"voice_ready": true}` on the same port marks the transport
+/// being up, which flips the status file from connecting to on.
 /// The call itself lives on the account's main thread, separate from
 /// the text side chat; that is the existing arrangement.
+///
+/// Cold-starting that process on click cost ~42s to connected
+/// (2026-12-25, twice): Python start, imports and the first VM
+/// fetch through a cold proxy dominate, the Noise handshake is
+/// ~2s. So a standby child (`bridge.py voice-standby`) is kept
+/// warm: it imports, warms the VM lookup, then waits on stdin
+/// without opening the mic or dialing. A click writes one line
+/// and it goes straight into cmd_voice_call. After any call ends
+/// a fresh standby replaces it. `MUSE_ACP_VOICE_STANDBY=0` opts
+/// out and clicks cold-start as before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum VoicePhase {
+    Off,
+    Standby,
+    Connecting,
+    On,
+}
+
 static VOICE_CHILD: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+static VOICE_PHASE: std::sync::Mutex<VoicePhase> = std::sync::Mutex::new(VoicePhase::Off);
+static VOICE_DATA_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+static VOICE_CLICKED_AT: std::sync::Mutex<Option<std::time::Instant>> =
+    std::sync::Mutex::new(None);
+
+fn voice_phase() -> VoicePhase {
+    *VOICE_PHASE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn set_voice_phase(phase: VoicePhase) {
+    *VOICE_PHASE.lock().unwrap_or_else(|e| e.into_inner()) = phase;
+}
 
 fn voice_paths() -> (PathBuf, PathBuf) {
     let python = std::env::var_os("MUSE_ACP_VOICE_PYTHON")
@@ -447,65 +480,198 @@ fn voice_paths() -> (PathBuf, PathBuf) {
     (python, bridge)
 }
 
-fn write_voice_status(data_dir: &Path, on: bool) {
+fn write_voice_status(data_dir: &Path, state: &str) {
     let path = data_dir.join("voice-status.json");
-    let body = json!({"voice": if on { "on" } else { "off" }}).to_string();
+    let body = json!({"voice": state}).to_string();
     if let Err(why) = std::fs::write(&path, body) {
         eprintln!("muse-acp: cannot write {}: {why}", path.display());
     }
 }
 
-fn voice_toggle(data_dir: &Path) {
-    let mut slot = VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner());
-    // A child that already exited (idle hangup, cap, crash) is off.
-    if let Some(child) = slot.as_mut() {
-        if matches!(child.try_wait(), Ok(Some(_))) {
-            *slot = None;
-        }
-    }
-    if let Some(mut child) = slot.take() {
-        let _ = child.kill();
-        let _ = child.wait();
-        write_voice_status(data_dir, false);
-        eprintln!("muse-acp: voice call hung up from menu");
-        return;
-    }
+fn standby_wanted() -> bool {
+    std::env::var("MUSE_ACP_VOICE_STANDBY").map_or(true, |value| value != "0")
+}
+
+/// Spawn the voice process, either warm-and-waiting (`standby`) or
+/// dialing immediately. Caller holds no locks; on success the child
+/// is in VOICE_CHILD, the phase is set, and a watcher owns noticing
+/// its exit.
+fn spawn_voice(data_dir: &Path, standby: bool) -> bool {
     let (python, bridge) = voice_paths();
     let mut command = std::process::Command::new(&python);
-    command.arg(&bridge).arg("voice");
+    command
+        .arg(&bridge)
+        .arg(if standby { "voice-standby" } else { "voice" })
+        .stdin(std::process::Stdio::piped());
     if let Some(cwd) = bridge.parent() {
         command.current_dir(cwd);
     }
     match command.spawn() {
         Ok(child) => {
-            eprintln!("muse-acp: voice call starting (pid {})", child.id());
-            write_voice_status(data_dir, true);
-            *slot = Some(child);
-            drop(slot);
-            // Watch for the process ending on its own (idle hangup,
-            // cap) so the menu label flips back without a click.
-            let data_dir = data_dir.to_path_buf();
-            std::thread::spawn(move || loop {
-                std::thread::sleep(Duration::from_secs(2));
-                let mut slot = VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner());
-                match slot.as_mut() {
-                    None => return, // hung up from the menu already
-                    Some(child) => {
-                        if matches!(child.try_wait(), Ok(Some(_))) {
-                            *slot = None;
-                            write_voice_status(&data_dir, false);
-                            eprintln!("muse-acp: voice call ended");
-                            return;
-                        }
-                    }
-                }
+            let pid = child.id();
+            eprintln!(
+                "muse-acp: voice {} starting (pid {pid})",
+                if standby { "standby" } else { "call" }
+            );
+            *VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
+            set_voice_phase(if standby {
+                VoicePhase::Standby
+            } else {
+                VoicePhase::Connecting
             });
+            watch_voice_child(data_dir.to_path_buf(), pid);
+            true
         }
         Err(why) => {
-            write_voice_status(data_dir, false);
-            eprintln!("muse-acp: voice call failed to start: {why}");
+            eprintln!("muse-acp: voice process failed to start: {why}");
+            set_voice_phase(VoicePhase::Off);
+            false
         }
     }
+}
+
+/// Notice the voice child exiting: a call that ends on its own
+/// (idle hangup, cap, crash) flips the status file off so the menu
+/// and sprite follow, then a fresh standby warms up for next time.
+/// A standby that dies is replaced after a pause, so a bridge.py
+/// that crashes on import cannot spin.
+fn watch_voice_child(data_dir: PathBuf, pid: u32) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(1));
+        let exited = {
+            let mut slot = VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner());
+            match slot.as_mut() {
+                // Replaced or hung up from the menu: not ours anymore.
+                None => return,
+                Some(child) if child.id() != pid => return,
+                Some(child) => matches!(child.try_wait(), Ok(Some(_))),
+            }
+        };
+        if !exited {
+            continue;
+        }
+        *VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        match voice_phase() {
+            VoicePhase::Connecting | VoicePhase::On => {
+                set_voice_phase(VoicePhase::Off);
+                write_voice_status(&data_dir, "off");
+                eprintln!("muse-acp: voice call ended");
+                if standby_wanted() {
+                    spawn_voice(&data_dir, true);
+                }
+            }
+            VoicePhase::Standby => {
+                set_voice_phase(VoicePhase::Off);
+                eprintln!("muse-acp: voice standby exited, respawning in 30s");
+                std::thread::sleep(Duration::from_secs(30));
+                if voice_phase() == VoicePhase::Off && standby_wanted() {
+                    spawn_voice(&data_dir, true);
+                }
+            }
+            VoicePhase::Off => {}
+        }
+        return;
+    });
+}
+
+/// Warm the standby child at adapter start. The status file is
+/// reset to off first: a previous adapter may have died mid-call
+/// and left it saying on.
+fn start_voice_standby(data_dir: &Path) {
+    let _ = VOICE_DATA_DIR.set(data_dir.to_path_buf());
+    write_voice_status(data_dir, "off");
+    if standby_wanted() && voice_phase() == VoicePhase::Off {
+        spawn_voice(data_dir, true);
+    }
+}
+
+fn voice_toggle(data_dir: &Path) {
+    let _ = VOICE_DATA_DIR.set(data_dir.to_path_buf());
+    match voice_phase() {
+        VoicePhase::Connecting | VoicePhase::On => {
+            if let Some(mut child) =
+                VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner()).take()
+            {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            set_voice_phase(VoicePhase::Off);
+            write_voice_status(data_dir, "off");
+            eprintln!("muse-acp: voice call hung up from menu");
+            if standby_wanted() {
+                spawn_voice(data_dir, true);
+            }
+        }
+        VoicePhase::Standby => {
+            *VOICE_CLICKED_AT.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some(std::time::Instant::now());
+            let signalled = {
+                let mut slot = VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner());
+                match slot.as_mut().and_then(|child| child.stdin.as_mut()) {
+                    Some(stdin) => {
+                        use std::io::Write;
+                        stdin.write_all(b"start\n").is_ok() && stdin.flush().is_ok()
+                    }
+                    None => false,
+                }
+            };
+            if signalled {
+                set_voice_phase(VoicePhase::Connecting);
+                write_voice_status(data_dir, "connecting");
+                eprintln!("muse-acp: voice call starting from standby");
+            } else {
+                // Standby died under us; cold-start instead of
+                // leaving the click unanswered.
+                eprintln!("muse-acp: voice standby unreachable, cold-starting");
+                if let Some(mut child) =
+                    VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner()).take()
+                {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
+                set_voice_phase(VoicePhase::Off);
+                if spawn_voice(data_dir, false) {
+                    write_voice_status(data_dir, "connecting");
+                } else {
+                    write_voice_status(data_dir, "off");
+                }
+            }
+        }
+        VoicePhase::Off => {
+            *VOICE_CLICKED_AT.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some(std::time::Instant::now());
+            if spawn_voice(data_dir, false) {
+                write_voice_status(data_dir, "connecting");
+            } else {
+                write_voice_status(data_dir, "off");
+            }
+        }
+    }
+}
+
+/// The transport is up (or her first line arrived, which proves
+/// it): connecting becomes on, in the status file the app polls.
+fn voice_ready() {
+    if voice_phase() != VoicePhase::Connecting {
+        return;
+    }
+    set_voice_phase(VoicePhase::On);
+    if let Some(data_dir) = VOICE_DATA_DIR.get() {
+        write_voice_status(data_dir, "on");
+    }
+    let waited = VOICE_CLICKED_AT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .map(|at| at.elapsed().as_secs_f64())
+        .unwrap_or_default();
+    eprintln!("muse-acp: voice call connected ({waited:.1}s after click)");
+}
+
+pub(crate) fn parse_voice_ready(line: &str) -> bool {
+    serde_json::from_str::<Value>(line.trim())
+        .ok()
+        .and_then(|value| value.get("voice_ready").and_then(Value::as_bool))
+        .unwrap_or(false)
 }
 
 /// Her spoken words arrive here from the voice process, one JSON
@@ -537,7 +703,14 @@ fn say_loop(shared: Arc<Shared>) {
             if BufReader::new(stream).read_line(&mut line).is_err() {
                 return;
             }
+            if parse_voice_ready(&line) {
+                voice_ready();
+                return;
+            }
             if let Some(text) = parse_say(&line) {
+                // A spoken line proves the transport is up even if
+                // the ready signal was lost.
+                voice_ready();
                 if let Some(session_id) = shared.session() {
                     eprintln!(
                         "muse-acp: voice line {} chars, delivering inbound",
@@ -1091,6 +1264,9 @@ mod tests {
         assert!(parse_say(r#"{"say": "  "}"#).is_none());
         assert!(parse_say("not json").is_none());
         assert!(parse_say(r#"{"other": 1}"#).is_none());
+        assert!(parse_voice_ready(r#"{"voice_ready": true}"#));
+        assert!(!parse_voice_ready(r#"{"say": "喂"}"#));
+        assert!(!parse_voice_ready("not json"));
     }
 
     #[test]

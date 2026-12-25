@@ -35,20 +35,51 @@ pub fn request_voice_toggle() -> io::Result<PathBuf> {
     )
 }
 
-/// Whether a voice call is live, per the adapter's status file.
-/// Missing or junk means off: the menu then offers to start one.
-pub fn voice_on() -> bool {
+/// Where the voice call stands, per the adapter's status file.
+/// `Connecting` is the gap between the menu click and the transport
+/// being ready: the menu offers to cancel, and the sprite plays its
+/// pick-up animation until this flips to `On`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoiceState {
+    Off,
+    Connecting,
+    On,
+}
+
+pub fn parse_voice_state(text: &str) -> VoiceState {
+    match serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .as_ref()
+        .and_then(|value| value.get("voice"))
+        .and_then(serde_json::Value::as_str)
+    {
+        Some("on") => VoiceState::On,
+        Some("connecting") => VoiceState::Connecting,
+        _ => VoiceState::Off,
+    }
+}
+
+/// The voice call's state. Missing or junk means off: the menu then
+/// offers to start one.
+pub fn voice_state() -> VoiceState {
     let path = fidget_core::paths::data_dir().join("voice-status.json");
     std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .and_then(|value| {
-            value
-                .get("voice")
-                .and_then(serde_json::Value::as_str)
-                .map(|voice| voice == "on")
-        })
-        .unwrap_or(false)
+        .map(|text| parse_voice_state(&text))
+        .unwrap_or(VoiceState::Off)
+}
+
+/// Set when the menu itself hangs up: the click already plays the
+/// hang-up animation, so the frame loop's status watcher must not
+/// play it again when the status file flips to off. A call that ends
+/// on its own (idle, cap) sets nothing, and the watcher plays it.
+static MENU_HANGUP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn note_menu_hangup() {
+    MENU_HANGUP.store(true, Ordering::Relaxed);
+}
+
+pub fn take_menu_hangup() -> bool {
+    MENU_HANGUP.swap(false, Ordering::Relaxed)
 }
 
 /// Hand the adapter files the user dropped on the sprite.
@@ -141,6 +172,18 @@ mod tests {
                 r"D:\Qieziii\downloads\a.jpg"
             ])
         );
+    }
+
+    #[test]
+    fn voice_state_reads_connecting_and_defaults_off() {
+        assert_eq!(parse_voice_state(r#"{"voice":"on"}"#), VoiceState::On);
+        assert_eq!(
+            parse_voice_state(r#"{"voice":"connecting"}"#),
+            VoiceState::Connecting
+        );
+        assert_eq!(parse_voice_state(r#"{"voice":"off"}"#), VoiceState::Off);
+        assert_eq!(parse_voice_state("junk"), VoiceState::Off);
+        assert_eq!(parse_voice_state("{}"), VoiceState::Off);
     }
 
     #[test]

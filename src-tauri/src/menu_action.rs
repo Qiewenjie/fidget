@@ -332,6 +332,25 @@ pub(super) fn apply_menu_action(
             }
         }
         menu::MenuAction::ToggleVoiceCall => {
+            // The sprite reacts to the click itself, not to the call
+            // connecting seconds later: pick-up (or hang-up) animation
+            // plus a bubble, enqueued locally like the first-run tour.
+            // Characters without those behaviors just show the bubble.
+            let starting = perception::voice_state() == perception::VoiceState::Off;
+            let (behavior, line) = if starting {
+                ("接电话", "接通中…")
+            } else {
+                perception::note_menu_hangup();
+                ("挂电话", "挂断了")
+            };
+            if let Some(instance) = roster.get_mut(instance_id) {
+                instance.enqueue(fidget_core::engine::BehaviorProposal {
+                    behavior: behavior.to_string(),
+                    dialogue: Some(line.to_string()),
+                    direction: None,
+                    source: fidget_core::engine::AnimationSource::UserInvoked,
+                });
+            }
             match perception::request_voice_toggle() {
                 Ok(_) => eprintln!("menu: voice toggle requested"),
                 Err(why) => eprintln!("menu: voice toggle failed: {why}"),
@@ -585,7 +604,11 @@ pub(super) fn describe_menu(
             .unwrap_or(false),
         hidden: rules.is_away(),
         caffeinate,
-        voice_on: perception::voice_on(),
+        voice: match perception::voice_state() {
+            perception::VoiceState::Off => menu::VoiceRow::Off,
+            perception::VoiceState::Connecting => menu::VoiceRow::Connecting,
+            perception::VoiceState::On => menu::VoiceRow::On,
+        },
     })
 }
 

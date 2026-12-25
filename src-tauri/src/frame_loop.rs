@@ -560,6 +560,11 @@ pub(crate) fn run_frame_loop(
         let mut moving = true;
         let mut time_since_launch = Duration::ZERO;
         let mut tour_triggered = false;
+        // Voice call state as last seen in the adapter's status file;
+        // transitions drive the sprite (connected / ended on its own).
+        // Seeded from the file so a restart mid-call replays nothing.
+        let mut voice_seen = super::perception::voice_state();
+        let mut voice_poll_acc = Duration::ZERO;
         let mut schedule_mode = scheduler::ScheduleMode::Active;
         // How long every resting sprite can wait for its next change, from the
         // last turn; `None` while one needs every tick. `armed_rest` is the wait
@@ -1751,6 +1756,53 @@ pub(crate) fn run_frame_loop(
                     }
                 }
                 tour_triggered = true;
+            }
+
+            // Voice call transitions, polled from the adapter's status
+            // file twice a second. The menu click already played the
+            // pick-up / hang-up animation; here only the changes nobody
+            // clicked for: transport ready (connecting -> on) and the
+            // call ending on its own (idle or cap, -> off).
+            voice_poll_acc += elapsed;
+            if voice_poll_acc >= Duration::from_millis(500) {
+                voice_poll_acc = Duration::ZERO;
+                let now = super::perception::voice_state();
+                if now != voice_seen {
+                    use super::perception::VoiceState;
+                    let proposal = match (voice_seen, now) {
+                        (VoiceState::Connecting, VoiceState::On) => {
+                            Some(("通话中", "接通啦"))
+                        }
+                        (_, VoiceState::Off)
+                            if !super::perception::take_menu_hangup() =>
+                        {
+                            Some(("挂电话", "挂断了"))
+                        }
+                        _ => {
+                            // Menu-initiated hang-up already animated;
+                            // consume its note so a later self-ending
+                            // call still animates.
+                            if now == VoiceState::Off {
+                                super::perception::take_menu_hangup();
+                            }
+                            None
+                        }
+                    };
+                    if let (Some((behavior, line)), Some(first_live)) =
+                        (proposal, lives.first())
+                    {
+                        if let Some(instance) = roster.get_mut(&first_live.id) {
+                            instance.enqueue(BehaviorProposal {
+                                behavior: behavior.to_string(),
+                                dialogue: Some(line.to_string()),
+                                direction: None,
+                                source: fidget_core::engine::AnimationSource::UserInvoked,
+                            });
+                        }
+                        eprintln!("voice: {voice_seen:?} -> {now:?}, played {behavior}");
+                    }
+                    voice_seen = now;
+                }
             }
 
             // One reading of the user for every Instance, taken before any of
