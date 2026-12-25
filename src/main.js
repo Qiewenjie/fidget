@@ -839,6 +839,15 @@ function drawView(view, now) {
   view.sprite.dataset.animation = latest.animation;
   view.sprite.dataset.frameIndex = latest.frame_index;
   view.sprite.style.visibility = "visible";
+  const cs = getComputedStyle(view.sprite);
+  const r = view.sprite.getBoundingClientRect();
+  traceBubble(
+    `draw-debug visible=${latest.visible} fade=${latest.fade_ms} opacity=${cs.opacity} ` +
+      `visibility=${cs.visibility} rect=${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} ` +
+      `natural=${view.sprite.naturalWidth}x${view.sprite.naturalHeight} complete=${view.sprite.complete} ` +
+      `srcLen=${(view.sprite.src || "").length} srcHead=${(view.sprite.src || "").slice(0, 30)} ` +
+      `dpr=${window.devicePixelRatio} inner=${window.innerWidth}x${window.innerHeight}`,
+  );
 }
 
 // The Shell holds a launch sprite's drop until the overlay under it shows its
@@ -1028,7 +1037,10 @@ async function start() {
     console.error("overlay_hit_tests_hotspots", err);
   }
   try {
-    if (await window.__TAURI__.core.invoke("overlay_traces_cadence")) cadence = [];
+    if (await window.__TAURI__.core.invoke("overlay_traces_cadence")) {
+      cadence = [];
+      document.body.style.background = "rgba(255,0,0,0.18)";
+    }
   } catch (err) {
     console.error("overlay_traces_cadence", err);
   }
