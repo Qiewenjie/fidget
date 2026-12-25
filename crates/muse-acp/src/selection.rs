@@ -96,18 +96,12 @@ pub(crate) fn crop_bgra_to_rgb(
 /// The bridge message for a sent region. The note is optional: empty
 /// (or only whitespace) sends the picture alone, filled rides along
 /// quoted as the person's own words.
-pub(crate) fn selection_prompt(note: &str, behavior_rule: &str) -> String {
+pub(crate) fn selection_prompt(note: &str) -> String {
     let note = note.trim();
     if note.is_empty() {
-        format!(
-            "（系统感知，不是文杰发的消息）文杰框选了屏幕上的一块截给你看，附图就是他框的那块。\
-             自然回应一句就好，别念图上的文字和隐私细节。{behavior_rule}"
-        )
+        "【文杰发来截图】文杰框选了屏幕上的一块发给你看，附图就是他框的那块。".to_string()
     } else {
-        format!(
-            "（系统感知）文杰框选了屏幕上的一块截给你看，附图就是他框的那块。他还附了一句话：「{note}」\
-             自然回应他就好，别念图上的文字和隐私细节。{behavior_rule}"
-        )
+        format!("【文杰发来截图】文杰框选了屏幕上的一块发给你看，附图就是他框的那块。他还附了一句话：「{note}」")
     }
 }
 
@@ -824,13 +818,18 @@ mod tests {
 
     #[test]
     fn note_is_optional_and_quoted_when_present() {
-        let bare = selection_prompt("", "RULE");
+        let bare = selection_prompt("");
         assert!(bare.contains("框选"));
         assert!(!bare.contains("附了一句话"));
-        let blank = selection_prompt("   ", "RULE");
+        let blank = selection_prompt("   ");
         assert_eq!(bare, blank, "whitespace note sends picture alone");
-        let noted = selection_prompt("看这个价格", "RULE");
+        let noted = selection_prompt("看这个价格");
         assert!(noted.contains("「看这个价格」"));
+        for prompt in [&bare, &noted] {
+            assert!(!prompt.contains("系统感知"), "{prompt}");
+            assert!(!prompt.contains("behavior:"), "{prompt}");
+            assert!(!prompt.contains("隐私"), "{prompt}");
+        }
     }
 
     #[test]

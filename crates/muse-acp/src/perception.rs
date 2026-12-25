@@ -43,19 +43,15 @@ const PEEK_DEFER: Duration = Duration::from_secs(120);
 /// Dropped text files are read up to this many bytes.
 const MAX_DROP_TEXT_BYTES: usize = 64 * 1024;
 
-// The reply rides the Director's parse, so every perception prompt asks
-// for the `behavior:` first line the same way a typed turn's reply
-// carries one. The prompts also fence off the meta-talk ("screenshot",
-// "system prompt") that would break the fiction that she just looked.
-const BEHAVIOR_RULE: &str = "回复第一行写 behavior: <动作名>（从你平时的动作里选一个，比如 wave、nap），第二行起是你要说的话。不要用 emoji。";
-
+// Perception prompts read as plain events in her own voice: no reply
+// contract, no behavior tag to report — the adapter adds a local
+// companion action when the reply comes back (see `with_action`).
 #[cfg_attr(not(windows), allow(dead_code))]
 fn peek_prompt() -> String {
-    format!(
-        "（系统感知，不是文杰发的消息）你刚才偷偷看了一眼文杰的屏幕，附图就是你看到的。\
-         像平时聊天一样自然说一句就好：别提截图、偷看、系统提示这些词，\
-         也别念屏幕上的文字和隐私细节；没什么特别的就说句短的。{BEHAVIOR_RULE}"
-    )
+    "【偷看屏幕】这是文杰现在的屏幕截图，你刚偷偷瞄了一眼。看清他在干什么，\
+     像桌面小人一样主动搭一句话：一到两句口语俏皮，带一点具体细节。\
+     不要念客户姓名电话，不要逐字复述，不要说这是截图，不要用 emoji。"
+        .to_string()
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -63,10 +59,7 @@ fn manual_peek_prompt(origin: ManualOrigin) -> String {
     let how = match origin {
         ManualOrigin::Inbox => "文杰让你看一眼他现在的屏幕",
     };
-    format!(
-        "（系统感知，不是文杰发的消息）{how}，附图就是。\
-         自然回应一句就好，别念屏幕上的文字和隐私细节。{BEHAVIOR_RULE}"
-    )
+    format!("【文杰发来截图】{how}，附图就是他现在的屏幕。")
 }
 
 /// Where a manual peek request came from; only the wording differs.
@@ -223,7 +216,7 @@ pub(crate) fn hotkey_select(shared: &Arc<Shared>) {
             region.height(),
             note.trim().chars().count()
         );
-        Some((image, selection_prompt(&note, BEHAVIOR_RULE)))
+        Some((image, selection_prompt(&note)))
     })();
     match outcome {
         Some((image, prompt)) => {
@@ -617,11 +610,11 @@ pub(crate) fn build_drop_message(paths: &[PathBuf]) -> (String, Option<BridgeIma
         }
     }
     let head = if image.is_some() {
-        "（系统感知，不是文杰发的消息）文杰把图片拖给你看，附图就是。自然说一句就好。"
+        "【文杰发来图片】文杰把图片拖给你看，附图就是。"
     } else {
-        "（系统感知，不是文杰发的消息）文杰把文件拖给你看，内容在下面。自然说一句就好。"
+        "【文杰发来文件】文杰把文件拖给你看，内容在下面。"
     };
-    let mut message = format!("{head}{BEHAVIOR_RULE}");
+    let mut message = head.to_string();
     if !parts.is_empty() {
         message.push('\n');
         message.push_str(&parts.join("\n"));
@@ -1085,7 +1078,7 @@ mod tests {
         assert!(message.contains("只截了前面一部分"), "truncation is noted");
         assert!(message.contains("missing.png"));
         assert!(message.contains("archive.zip"));
-        assert!(message.contains("behavior:"));
+        assert!(!message.contains("behavior:"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1101,11 +1094,12 @@ mod tests {
     }
 
     #[test]
-    fn prompts_fence_off_meta_talk_and_ask_for_behavior() {
+    fn prompts_are_short_and_ask_for_no_behavior() {
         for prompt in [peek_prompt(), manual_peek_prompt(ManualOrigin::Inbox)] {
-            assert!(prompt.contains("behavior:"), "{prompt}");
-            assert!(prompt.contains("emoji"), "{prompt}");
+            assert!(!prompt.contains("behavior:"), "{prompt}");
+            assert!(!prompt.contains("隐私"), "{prompt}");
         }
-        assert!(peek_prompt().contains("别提截图"));
+        assert!(peek_prompt().starts_with("【偷看屏幕】"));
+        assert!(manual_peek_prompt(ManualOrigin::Inbox).starts_with("【文杰发来截图】"));
     }
 }

@@ -272,13 +272,14 @@ impl Shared {
     }
 
     /// The cached perception reply, if this prompt is the Director
-    /// wake the inbound chunk triggered. A wake carries no typed line,
-    /// so a prompt containing `they said:` is the person actually
-    /// speaking and must dial the bridge for real — and must not eat
-    /// the cache, which the wake may still be coming for. The cache
-    /// is single-use: replaying it twice would double-speak.
+    /// wake the inbound chunk triggered. That wake is a proactive
+    /// moment, which `rewrite_prompt` renders as exactly
+    /// `PROACTIVE_PROMPT`; anything else — the person speaking, a
+    /// poke — must dial the bridge for real and must not eat the
+    /// cache, which the wake may still be coming for. The cache is
+    /// single-use: replaying it twice would double-speak.
     fn take_cached_reply(&self, prompt: &str, now: Instant) -> Option<String> {
-        if prompt.contains("they said:") {
+        if prompt != PROACTIVE_PROMPT {
             return None;
         }
         let mut guard = self
@@ -334,8 +335,30 @@ fn error(out: &Out, id: &Value, code: i64, message: &str) {
     );
 }
 
+/// A reply on its way back to Fidget, with a local companion action
+/// attached. Muse is never asked to report a `behavior:` tag — the
+/// adapter picks one at random from the companion set and prepends
+/// it here, where the Director's parser consumes it, plays the
+/// action, and shows only her words. A reply that already carries a
+/// tag (old habit) passes through; the parser eats that too.
+fn with_action(reply: &str) -> String {
+    let reply = reply.trim();
+    if reply.is_empty() || reply.to_ascii_lowercase().starts_with("behavior:") {
+        return reply.to_string();
+    }
+    const COMPANION: [&str; 4] = ["陪聊", "打招呼", "比心", "思考"];
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let pick = COMPANION[(SEQ.fetch_add(1, Ordering::SeqCst) as usize
+        + std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.subsec_nanos() as usize)
+            .unwrap_or(0))
+        % COMPANION.len()];
+    format!("behavior: {pick}\n{reply}")
+}
+
 pub(crate) fn chunk(out: &Out, session_id: &str, text: &str) {
-    chunk_with_id(out, session_id, text, None);
+    chunk_with_id(out, session_id, &with_action(text), None);
 }
 
 fn chunk_with_id(out: &Out, session_id: &str, text: &str, message_id: Option<&str>) {
@@ -367,13 +390,86 @@ fn chunk_with_id(out: &Out, session_id: &str, text: &str, message_id: Option<&st
 pub(crate) fn inbound_chunk(out: &Out, session_id: &str, text: &str) {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let n = SEQ.fetch_add(2, Ordering::SeqCst);
-    chunk_with_id(out, session_id, text, Some(&format!("muse-perception-{n}")));
+    chunk_with_id(out, session_id, &with_action(text), Some(&format!("muse-perception-{n}")));
     chunk_with_id(
         out,
         session_id,
         "",
         Some(&format!("muse-perception-{}", n + 1)),
     );
+}
+
+/// The proactive moment after rewriting; also the exact prompt the
+/// perception cache answers (see `Shared::take_cached_reply`).
+const PROACTIVE_PROMPT: &str =
+    "【桌面小人主动搭话】过了一会儿。用一句话俏皮地跟他搭话，一到两句口语，不要提系统提醒，不要用 emoji。";
+
+/// Fidget's prompt, rewritten for the Muse side chat. Fidget sends
+/// every wake as an English state dump led by the instance id and a
+/// `behavior:` reply contract — plumbing for harness tools that do
+/// not reach Muse through this adapter. What crosses the bridge is
+/// one short Chinese event in the old pet's format; a typed chat
+/// line crosses verbatim, and anything without Fidget's moment
+/// marker is not Fidget's to rewrite.
+pub fn rewrite_prompt(text: &str) -> String {
+    let Some(moment) = moment_of(text) else {
+        // Layers without a moment still carry the contract; never
+        // leak the dump, fall back to a plain event.
+        if text.contains("Your instance_id is") || text.contains("Reply with behavior:") {
+            return event_prompt("桌面上有点小动静");
+        }
+        return text.to_string();
+    };
+    let (happened, streak) = match moment.split_once(" (") {
+        Some((word, rest)) => (
+            word,
+            rest.strip_suffix(" in a row)")
+                .and_then(|n| n.parse::<u32>().ok())
+                .unwrap_or(1),
+        ),
+        None => (moment, 1),
+    };
+    let event = match happened {
+        "spoken to" => {
+            return typed_line_of(text).unwrap_or_else(|| event_prompt("文杰跟你说话了"));
+        }
+        "poked" if streak > 1 => format!("文杰连着戳了你{streak}下"),
+        "poked" => "文杰戳了你一下".to_string(),
+        "picked up" => "文杰把你拎起来了".to_string(),
+        "thrown" => "文杰把你扔出去了".to_string(),
+        "summoned" => "文杰把你叫过来了".to_string(),
+        "placed on a perch" => "文杰把你放到窗口边上了".to_string(),
+        "time passed" => return PROACTIVE_PROMPT.to_string(),
+        "possessed" => "文杰附身操控你动了动".to_string(),
+        "released from possession" => "文杰放开你了".to_string(),
+        _ => "桌面上有点小动静".to_string(),
+    };
+    event_prompt(&event)
+}
+
+fn event_prompt(event: &str) -> String {
+    format!("【桌面小人互动】{event}。用一句话俏皮地回他，一到两句口语，不要提系统提醒，不要用 emoji。")
+}
+
+/// The `what just happened:` value of a Fidget wake, if this is one.
+/// The marker must open a line: the personality layer may quote it.
+fn moment_of(text: &str) -> Option<&str> {
+    const MARKER: &str = "what just happened: ";
+    text.match_indices(MARKER)
+        .map(|(at, _)| at)
+        .find(|&at| at == 0 || text[..at].ends_with('\n'))
+        .map(|at| {
+            let rest = &text[at + MARKER.len()..];
+            rest.lines().next().unwrap_or("").trim()
+        })
+}
+
+/// The typed chat line of a spoken-to wake, verbatim.
+fn typed_line_of(text: &str) -> Option<String> {
+    let label = "\nthey said: ";
+    let line = &text[text.find(label)? + label.len()..];
+    let line = line.strip_suffix('\n').unwrap_or(line);
+    (!line.trim().is_empty()).then(|| line.to_string())
 }
 
 /// An ACP prompt split for the bridge: the text to send, and the one
@@ -404,7 +500,7 @@ pub fn prompt_parts(params: &Value) -> PromptParts {
             match block.get("type").and_then(Value::as_str) {
                 Some("text") => {
                     if let Some(text) = block.get("text").and_then(Value::as_str) {
-                        parts.push(text.to_string());
+                        parts.push(rewrite_prompt(text));
                     }
                 }
                 Some("image") => {
@@ -952,6 +1048,62 @@ mod tests {
         assert!(parts.text.contains("a.zip"), "{}", parts.text);
     }
 
+
+    #[test]
+    fn state_dump_rewrites_to_one_chinese_event() {
+        let dump = "Your instance_id is 1a7c7916-2131-4c56-a22a-840f778877e4. \
+                    Pass it to every Fidget tool you call.\n\n\
+                    what just happened: picked up\nwas: idle\n\
+                    recent: 打哈欠, 打招呼, 散步\ntime: Fri 15:51\nstate: held\n\
+                    caffeinate: off\nlately: 打招呼 → 打哈欠 → held\n\
+                    standing on: nothing\nfront: explorer 0m\n\
+                    displays: 1; on display: 0; placement: (1469.8, 810); frame: 1536x864\n";
+        let out = rewrite_prompt(dump);
+        assert_eq!(
+            out,
+            "【桌面小人互动】文杰把你拎起来了。用一句话俏皮地回他，一到两句口语，不要提系统提醒，不要用 emoji。"
+        );
+        for leak in ["instance_id", "behavior:", "what just happened", "placement"] {
+            assert!(!out.contains(leak), "{leak} leaked: {out}");
+        }
+        // Opening layers (personality, roster, contract) go too.
+        let opening = format!(
+            "安静陪伴。\n\nYou may propose one of these behaviors: 陪聊, 打招呼\n\
+             Reply with behavior: <name> on the first line.\n\n{dump}"
+        );
+        assert_eq!(rewrite_prompt(&opening), out);
+        // Streaks and unknown events stay short Chinese, never English.
+        let poked = "what just happened: poked (3 in a row)\nstate: idle\n";
+        assert!(rewrite_prompt(poked).contains("连着戳了你3下"));
+        let odd = "what just happened: teleported\nstate: idle\n";
+        let out = rewrite_prompt(odd);
+        assert!(out.contains("桌面上有点小动静") && !out.contains("teleported"));
+    }
+
+    #[test]
+    fn typed_chat_crosses_verbatim() {
+        let wake = "Your instance_id is x. Pass it to every Fidget tool you call.\n\n\
+                    what just happened: spoken to\nrecent: 陪聊\ntime: Fri 13:17\n\
+                    state: idle\nstanding on: nothing\nthey said: 中午好，吃了吗\n";
+        assert_eq!(rewrite_prompt(wake), "中午好，吃了吗");
+        // No Fidget marker: not ours to rewrite.
+        assert_eq!(rewrite_prompt("中午好"), "中午好");
+        assert_eq!(
+            rewrite_prompt("what just happened: time passed\nstate: idle\n"),
+            PROACTIVE_PROMPT
+        );
+    }
+
+    #[test]
+    fn replies_get_a_local_action_not_a_reported_one() {
+        let out = with_action("在呢文杰，听得到。");
+        assert!(out.starts_with("behavior: "), "{out}");
+        assert!(out.ends_with("在呢文杰，听得到。"));
+        // Her old habit passes through for the parser to eat.
+        assert_eq!(with_action("behavior: 打招呼\n在呢"), "behavior: 打招呼\n在呢");
+        assert_eq!(with_action("  "), "");
+    }
+
     fn shared_for_test() -> Shared {
         Shared::new(
             Arc::new(Mutex::new(Box::new(std::io::sink()))),
@@ -962,21 +1114,15 @@ mod tests {
     #[test]
     fn cached_reply_answers_only_the_wake_and_only_once() {
         let shared = shared_for_test();
-        shared.cache_reply("behavior: wave\n看到你了");
+        shared.cache_reply("看到你了");
         // The person typing is not the wake, and must not eat the cache.
+        assert_eq!(shared.take_cached_reply("中午好", Instant::now()), None);
         assert_eq!(
-            shared.take_cached_reply("they said: hello", Instant::now()),
-            None
-        );
-        assert_eq!(
-            shared.take_cached_reply("proactive wake, no typed line", Instant::now()),
-            Some("behavior: wave\n看到你了".to_string())
+            shared.take_cached_reply(PROACTIVE_PROMPT, Instant::now()),
+            Some("看到你了".to_string())
         );
         // Single use: a second wake dials the bridge for real.
-        assert_eq!(
-            shared.take_cached_reply("another wake", Instant::now()),
-            None
-        );
+        assert_eq!(shared.take_cached_reply(PROACTIVE_PROMPT, Instant::now()), None);
     }
 
     #[test]
@@ -984,7 +1130,7 @@ mod tests {
         let shared = shared_for_test();
         shared.cache_reply("stale");
         let later = Instant::now() + PERCEPTION_CACHE_TTL + Duration::from_secs(1);
-        assert_eq!(shared.take_cached_reply("wake", later), None);
+        assert_eq!(shared.take_cached_reply(PROACTIVE_PROMPT, later), None);
     }
 
     /// Fidget holds between-turn text until a boundary; a chunk whose

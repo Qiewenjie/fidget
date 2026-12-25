@@ -142,10 +142,13 @@ fn a_prompt_round_trips_through_the_bridge() {
         update["params"]["update"]["sessionUpdate"],
         json!("agent_message_chunk")
     );
-    assert_eq!(
-        update["params"]["update"]["content"]["text"],
-        json!("wave\nHello from Muse")
-    );
+    // The reply carries a locally picked companion action for the
+    // Director to play; her words ride underneath untouched.
+    let text = update["params"]["update"]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(text.starts_with("behavior: "), "{text}");
+    assert!(text.ends_with("wave\nHello from Muse"), "{text}");
 
     let done = adapter.read();
     assert_eq!(done["id"], json!(3));
@@ -257,10 +260,11 @@ fn a_dropped_file_speaks_inbound_and_the_wake_replays_the_cache() {
     let inbound = adapter.read();
     assert_eq!(inbound["method"], json!("session/update"));
     assert_eq!(inbound["params"]["sessionId"], json!(session));
-    assert_eq!(
-        inbound["params"]["update"]["content"]["text"],
-        json!("wave\nsaw the file")
-    );
+    let text = inbound["params"]["update"]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(text.starts_with("behavior: "), "{text}");
+    assert!(text.ends_with("wave\nsaw the file"), "{text}");
     // An empty chunk with the next messageId follows at once: that
     // boundary is what flushes the held reply into an inbound wake.
     let flush = adapter.read();
@@ -278,20 +282,24 @@ fn a_dropped_file_speaks_inbound_and_the_wake_replays_the_cache() {
             .contains("dropped words"),
         "got {request}"
     );
+    assert!(
+        !request["message"].as_str().unwrap().contains("behavior:"),
+        "no behavior contract crosses the bridge: {request}"
+    );
 
     // The Director wake that chunk triggers carries no typed line;
     // it is answered from the cache, without a second bridge dial.
     adapter.send(
         &json!({"jsonrpc": "2.0", "id": 4, "method": "session/prompt", "params": {
             "sessionId": session,
-            "prompt": [{"type": "text", "text": "proactive wake"}],
+            "prompt": [{"type": "text", "text": "what just happened: time passed\nstate: idle\n"}],
         }}),
     );
     let replay = adapter.read();
-    assert_eq!(
-        replay["params"]["update"]["content"]["text"],
-        json!("wave\nsaw the file")
-    );
+    let text = replay["params"]["update"]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(text.ends_with("wave\nsaw the file"), "{text}");
     let done = adapter.read();
     assert_eq!(done["result"]["stopReason"], json!("end_turn"));
     assert!(
@@ -303,14 +311,14 @@ fn a_dropped_file_speaks_inbound_and_the_wake_replays_the_cache() {
     adapter.send(
         &json!({"jsonrpc": "2.0", "id": 5, "method": "session/prompt", "params": {
             "sessionId": session,
-            "prompt": [{"type": "text", "text": "they said: hello again"}],
+            "prompt": [{"type": "text", "text": "what just happened: spoken to\nstate: idle\nthey said: hello again\n"}],
         }}),
     );
     let _update = adapter.read();
     let done = adapter.read();
     assert_eq!(done["result"]["stopReason"], json!("end_turn"));
     let request = requests.recv_timeout(Duration::from_secs(5)).unwrap();
-    assert_eq!(request["message"], json!("they said: hello again"));
+    assert_eq!(request["message"], json!("hello again"));
 
     let _ = std::fs::remove_dir_all(&data_dir);
 }
