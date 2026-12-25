@@ -261,7 +261,7 @@ fn peek_loop(shared: Arc<Shared>, data_dir: PathBuf) {
 #[derive(PartialEq, Eq)]
 enum PeekOutcome {
     /// Spoke, or skipped this round for a reason that will not clear
-    /// in two minutes (night, setting off, locked, fullscreen).
+    /// in two minutes (night, setting off, locked, screensaver).
     Done,
     /// A prompt turn is in flight; try again shortly.
     Deferred,
@@ -930,12 +930,11 @@ mod win {
     use std::path::PathBuf;
     use std::ptr::null_mut;
     use std::sync::Arc;
-    use windows_sys::Win32::Foundation::{GetLastError, RECT};
+    use windows_sys::Win32::Foundation::GetLastError;
     use windows_sys::Win32::Graphics::Gdi::{
         BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC,
-        GetDIBits, GetMonitorInfoW, MonitorFromWindow, ReleaseDC, SelectObject, BITMAPINFO,
-        CAPTUREBLT, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, MONITORINFO, MONITOR_DEFAULTTONEAREST,
-        SRCCOPY,
+        GetDIBits, ReleaseDC, SelectObject, BITMAPINFO, CAPTUREBLT, DIB_RGB_COLORS, HBITMAP, HDC,
+        HGDIOBJ, SRCCOPY,
     };
     use windows_sys::Win32::System::StationsAndDesktops::{
         CloseDesktop, GetUserObjectInformationW, OpenInputDesktop, DESKTOP_READOBJECTS, UOI_NAME,
@@ -945,8 +944,7 @@ mod win {
         RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowRect,
-        GetWindowTextW,
+        GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowTextW,
         SystemParametersInfoW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
         SM_YVIRTUALSCREEN, SPI_GETSCREENSAVERRUNNING, WM_HOTKEY,
     };
@@ -1024,9 +1022,11 @@ mod win {
     }
 
     /// Why the screen should not be peeked at right now, if it should
-    /// not: locked (the input desktop is not the user's), screensaver
-    /// running, or a fullscreen window in front (a game or a film —
-    /// commenting on it would be both wrong and unwelcome).
+    /// not: locked (the input desktop is not the user's) or the
+    /// screensaver running. A fullscreen check used to live here; it
+    /// read a maximized window as fullscreen on the user's machine
+    /// (auto-hide taskbar / DPI), so nearly every peek was skipped.
+    /// The old pet had no such gate either.
     pub fn screen_blocked() -> Option<&'static str> {
         if input_desktop_locked() {
             return Some("screen locked");
@@ -1044,9 +1044,6 @@ mod win {
         }
         if running != 0 {
             return Some("screensaver running");
-        }
-        if foreground_fullscreen() {
-            return Some("fullscreen window in front");
         }
         None
     }
@@ -1079,46 +1076,6 @@ mod win {
         String::from_utf16_lossy(&name[..end]) != "Default"
     }
 
-    fn foreground_fullscreen() -> bool {
-        // SAFETY: all calls take the foreground handle (possibly null)
-        // and plain out-parameters.
-        unsafe {
-            let foreground = GetForegroundWindow();
-            if foreground.is_null() {
-                return false;
-            }
-            // The desktop itself covers the monitor; it is not a
-            // fullscreen app.
-            let mut class = [0u16; 64];
-            let class_len = GetClassNameW(foreground, class.as_mut_ptr(), class.len() as i32);
-            if class_len > 0 {
-                let class = String::from_utf16_lossy(&class[..class_len as usize]);
-                if class == "Progman" || class == "WorkerW" {
-                    return false;
-                }
-            }
-            let mut rect: RECT = std::mem::zeroed();
-            if GetWindowRect(foreground, &mut rect) == 0 {
-                return false;
-            }
-            let monitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
-            if monitor.is_null() {
-                return false;
-            }
-            let mut info: MONITORINFO = std::mem::zeroed();
-            info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-            if GetMonitorInfoW(monitor, &mut info) == 0 {
-                return false;
-            }
-            // A maximized window stops at the taskbar; only a true
-            // fullscreen window covers the whole monitor.
-            let screen = info.rcMonitor;
-            rect.left <= screen.left
-                && rect.top <= screen.top
-                && rect.right >= screen.right
-                && rect.bottom >= screen.bottom
-        }
-    }
 
     /// RAII for the GDI objects a screenshot borrows, so an early
     /// return cannot leak a DC or bitmap into a long-lived process.
