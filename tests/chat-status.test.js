@@ -28,7 +28,7 @@ test("the plain line says what was asked, not which strip drew it", () => {
     { ...push, behavior: null, animation: "walk", asked_animation: "climb", happened: null },
     null,
   );
-  assert.equal(plain, "Climb");
+  assert.equal(plain, "爬边");
 });
 
 test("a push fills every cell", () => {
@@ -233,83 +233,83 @@ test("plain status says Thinking when a turn is on the wire", () => {
 test("plain status reflects behavior as human-readable activity", () => {
   assert.equal(
     plainStatus({ ...push, behavior: "prowl", happened: null }, 24_000),
-    "Prowl (walk) · 24秒后有下一个想法",
+    "巡逻 (走路) · 24秒后有下一个想法",
   );
-  assert.equal(plainStatus({ ...push, behavior: "nap", happened: null }, 60_000), "Nap (walk) · 1分后有下一个想法");
-  assert.equal(plainStatus({ ...push, behavior: "supervise", happened: null }, 0), "Supervise (walk)");
+  assert.equal(plainStatus({ ...push, behavior: "nap", happened: null }, 60_000), "打盹 (走路) · 1分后有下一个想法");
+  assert.equal(plainStatus({ ...push, behavior: "supervise", happened: null }, 0), "盯着 (走路)");
 });
 
 // Collapsed, the Behavior is the sentence and the Animation it plays sits in
 // parentheses, so the two names never read as one. Same name, said once.
 test("plain status names the animation beside the behavior", () => {
   const quiet = { ...push, happened: null };
-  assert.equal(plainStatus({ ...quiet, behavior: "greet", animation: "wave" }, null), "Greet (wave)");
-  assert.equal(plainStatus({ ...quiet, behavior: "prowl", animation: "idle_breathe" }, null), "Prowl (idle breathe)");
+  assert.equal(plainStatus({ ...quiet, behavior: "greet", animation: "wave" }, null), "打招呼 (挥手)");
+  assert.equal(plainStatus({ ...quiet, behavior: "prowl", animation: "idle_breathe" }, null), "巡逻 (空闲)");
   assert.equal(
     plainStatus({ ...quiet, behavior: "prowl", animation: "walk", asked_animation: "climb" }, null),
-    "Prowl (climb)",
+    "巡逻 (爬边)",
   );
-  assert.equal(plainStatus({ ...quiet, behavior: "walk", animation: "walk" }, null), "Walk");
-  assert.equal(plainStatus({ ...quiet, behavior: "sit", animation: null }, null), "Sit");
+  assert.equal(plainStatus({ ...quiet, behavior: "walk", animation: "walk" }, null), "走路");
+  assert.equal(plainStatus({ ...quiet, behavior: "sit", animation: null }, null), "坐下");
 });
 
 test("plain status falls back to animation when behavior is null", () => {
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: "walk", happened: null }, 30_000),
-    "Walk · 30秒后有下一个想法",
+    "走路 · 30秒后有下一个想法",
   );
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: "fall", happened: null }, 5000),
-    "Fall · 5秒后有下一个想法",
+    "掉落 · 5秒后有下一个想法",
   );
-  assert.equal(plainStatus({ ...push, behavior: null, animation: "sit", happened: null }, null), "Sit");
+  assert.equal(plainStatus({ ...push, behavior: null, animation: "sit", happened: null }, null), "坐下");
 });
 
 test("plain status falls back to primitive when behavior and animation are null", () => {
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: null, primitive: "Sleep", happened: null }, 120_000),
-    "Sleep · 2分后有下一个想法",
+    "睡觉 · 2分后有下一个想法",
   );
   assert.equal(
     plainStatus({ ...push, behavior: null, animation: null, primitive: "Walk", happened: null }, 0),
-    "Walk",
+    "走路",
   );
 });
 
 test("plain status appends happened cue when present", () => {
-  assert.equal(plainStatus({ ...push, behavior: "sit", happened: "poked" }, 30_000), "Sit (walk) · 刚被戳了一下");
+  assert.equal(plainStatus({ ...push, behavior: "sit", happened: "poked" }, 30_000), "坐下 (走路) · 刚被戳了一下");
   assert.equal(
     plainStatus({ ...push, behavior: "prowl", happened: "spoken to" }, 60_000),
-    "Prowl (walk) · 刚被搭话",
+    "巡逻 (走路) · 刚被搭话",
   );
-  assert.equal(plainStatus({ ...push, behavior: "greet", happened: "summoned" }, null), "Greet (walk) · 刚被召唤");
+  assert.equal(plainStatus({ ...push, behavior: "greet", happened: "summoned" }, null), "打招呼 (走路) · 刚被召唤");
 });
 
 test("plain status omits wake countdown when happened cue is present", () => {
-  assert.equal(plainStatus({ ...push, behavior: "walk", happened: "thrown" }, 24_000), "Walk · 刚被扔出去");
-  assert.equal(plainStatus({ ...push, behavior: "inspect", happened: "poked" }, 90_000), "Inspect (walk) · 刚被戳了一下");
+  assert.equal(plainStatus({ ...push, behavior: "walk", happened: "thrown" }, 24_000), "走路 · 刚被扔出去");
+  assert.equal(plainStatus({ ...push, behavior: "inspect", happened: "poked" }, 90_000), "查看 (走路) · 刚被戳了一下");
 });
 
 test("plain status humanizes unknown behaviors by cleaning the name", () => {
   assert.equal(
     plainStatus({ ...push, behavior: "custom_behavior", happened: null }, 30_000),
-    "Custom behavior (walk) · 30秒后有下一个想法",
+    "Custom behavior (走路) · 30秒后有下一个想法",
   );
-  assert.equal(plainStatus({ ...push, behavior: "test-name", happened: null }, 0), "Test name (walk)");
+  assert.equal(plainStatus({ ...push, behavior: "test-name", happened: null }, 0), "Test name (走路)");
 });
 
 test("plain status cleans behavior names generically", () => {
   assert.equal(
     plainStatus({ ...push, behavior: "fidget", happened: null }, 15_000),
-    "Fidget (walk) · 15秒后有下一个想法",
+    "摆弄 (走路) · 15秒后有下一个想法",
   );
   assert.equal(
     plainStatus({ ...push, behavior: "meditate", happened: null }, 120_000),
-    "Meditate (walk) · 2分后有下一个想法",
+    "冥想 (走路) · 2分后有下一个想法",
   );
   assert.equal(
     plainStatus({ ...push, behavior: "power_down", happened: null }, 60_000),
-    "Power down (walk) · 1分后有下一个想法",
+    "关机 (走路) · 1分后有下一个想法",
   );
 });
 

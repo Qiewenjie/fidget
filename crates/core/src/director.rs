@@ -81,16 +81,23 @@ pub enum Happened {
 /// the bar cell under it cannot disagree.
 pub fn reacting_to(happened: &Happened) -> String {
     match happened {
-        Happened::Proactive => "unprompted".to_string(),
-        caused => format!("when {}", happened_cell(caused)),
+        Happened::Proactive => "主动发起".to_string(),
+        Happened::Poke => "被戳时".to_string(),
+        Happened::Throw => "被扔时".to_string(),
+        Happened::Summon => "被召唤时".to_string(),
+        Happened::Grab => "被拎起时".to_string(),
+        Happened::Perch => "落下时".to_string(),
+        Happened::Chat(_) => "被搭话时".to_string(),
+        Happened::PossessionStart => "被接管时".to_string(),
+        Happened::PossessionEnd => "被放开时".to_string(),
     }
 }
 
 /// Chat row label when the character's agent spoke on its own between Fidget
-/// turns: the row reads `Name · unprompted (AI)`. Not derived from `Happened`;
+/// turns: the row reads `Name · 主动发起 (AI)`. Not derived from `Happened`;
 /// an inbound wake still uses `Happened::Proactive` for Pace and status bar.
 pub fn unprompted_ai() -> String {
-    "unprompted (AI)".to_string()
+    "主动发起 (AI)".to_string()
 }
 
 /// The same fact as `happened_word`, in the Chat surface's status bar.
@@ -640,7 +647,6 @@ const MIN_PERIOD_GLUE_NAME: usize = 3;
 /// its name. Glue is a period (`answering.ponder`), or a `behavior:` that opens
 /// the text or a line or follows a sentence end: mid-sentence it is prose.
 fn glued_behavior(reply: &str, behaviors: &[String]) -> Option<(usize, usize, String)> {
-    let bytes = reply.as_bytes();
     (0..reply.len())
         .filter(|&at| reply.is_char_boundary(at))
         .find_map(|at| {
@@ -650,26 +656,29 @@ fn glued_behavior(reply: &str, behaviors: &[String]) -> Option<(usize, usize, St
                 None => {
                     let body = marker_body(rest)?;
                     let before = reply[..at].trim_end_matches([' ', '\t']);
-                    let opens = before.is_empty() || before.ends_with(['\n', '\r', '.', '!', '?']);
+                    let opens = before.is_empty() || before.ends_with(['\n', '\r', '.', '!', '?', '。', '！', '？']);
                     opens.then_some((body.trim_start_matches([' ', '\t']), 0))?
                 }
             };
             let name = name_token(body);
             let name_end = reply.len() - body.len() + name.len();
             let name = declared(behaviors, name).filter(|name| name.len() >= min_len)?;
-            glued_name_ends(bytes, name_end).then_some((at, name_end, name))
+            glued_name_ends(reply, name_end).then_some((at, name_end, name))
         })
 }
 
-/// Glue at EOF, `|` or a newline, or a space then `|` or uppercase dialogue.
-/// Not `main.rs now`.
-fn glued_name_ends(bytes: &[u8], name_end: usize) -> bool {
-    match bytes.get(name_end) {
+/// Glue at EOF, `|` or a newline, or a space then `|` or dialogue opening
+/// uppercase or in a script without case (Chinese dialogue after a Chinese
+/// Behavior name). Not `main.rs now`.
+fn glued_name_ends(reply: &str, name_end: usize) -> bool {
+    let mut rest = reply[name_end..].chars();
+    match rest.next() {
         None => true,
-        Some(b'|') | Some(b'\n') | Some(b'\r') => true,
-        Some(b) if b.is_ascii_whitespace() => {
-            matches!(bytes.get(name_end + 1), Some(c) if *c == b'|' || c.is_ascii_uppercase())
-        }
+        Some('|' | '\n' | '\r') => true,
+        Some(c) if c.is_whitespace() => matches!(
+            rest.next(),
+            Some(next) if next == '|' || next.is_uppercase() || (next.is_alphabetic() && !next.is_ascii())
+        ),
         _ => false,
     }
 }
@@ -1008,6 +1017,12 @@ fn contract_line(line: &str) -> Option<(&str, Option<&str>, bool)> {
     };
     let (name, inline) = match body.split_once('|') {
         Some((name, said)) => (name.trim(), Some(said.trim())),
+        // A marked line may carry its dialogue after the name on the same
+        // line (`behavior: 打招呼 中午好`); the name is the first token.
+        None if marked => match body.split_once(char::is_whitespace) {
+            Some((name, said)) => (name, Some(said.trim())),
+            None => (body, None),
+        },
         None => (body, None),
     };
     let name = name.trim_end_matches(['.', ':']);
@@ -1030,7 +1045,7 @@ fn marker_body(text: &str) -> Option<&str> {
 /// The leading run of characters a Behavior name may hold.
 fn name_token(text: &str) -> &str {
     let end = text
-        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .find(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
         .unwrap_or(text.len());
     &text[..end]
 }
@@ -1048,7 +1063,7 @@ fn unfinished_marked_contract(tail: &str, behaviors: &[String]) -> bool {
 /// One alphanumeric at least, so punctuation alone is not a name: `---` is a
 /// line of Pi's banner and is otherwise all characters a name may contain.
 fn identifier(name: &str) -> bool {
-    name_token(name) == name && name.chars().any(|c| c.is_ascii_alphanumeric())
+    name_token(name) == name && name.chars().any(|c| c.is_alphanumeric())
 }
 
 /// Weighted selection over a Character's declared Behaviors. No model, no
@@ -1182,18 +1197,14 @@ mod tests {
             let word = happened_cell(&happened);
             assert!(word.len() <= 9, "{word:?} is {} characters", word.len());
 
+            // The row label is Chinese now; the cell stays the English key
+            // the status bar maps from. Only the label's width is budgeted.
             let marker = reacting_to(&happened);
             assert!(
-                marker.len() <= 15,
+                marker.chars().count() <= 6,
                 "{marker:?} is {} characters",
-                marker.len()
+                marker.chars().count()
             );
-            if !matches!(happened, Happened::Proactive) {
-                assert!(
-                    marker.ends_with(word),
-                    "{marker:?} stopped being {word:?} with a preposition in front",
-                );
-            }
         }
     }
 
@@ -2691,8 +2702,8 @@ mod tests {
             happened_word(&Happened::PossessionEnd),
             "released from possession"
         );
-        assert_eq!(reacting_to(&Happened::PossessionStart), "when possessed");
-        assert_eq!(reacting_to(&Happened::PossessionEnd), "when released");
+        assert_eq!(reacting_to(&Happened::PossessionStart), "被接管时");
+        assert_eq!(reacting_to(&Happened::PossessionEnd), "被放开时");
     }
 
     #[test]
@@ -2984,6 +2995,51 @@ mod tests {
             other => panic!("a marker opening a line should propose walk, not {other:?}"),
         }
         assert_eq!(woken.peeled_thought.as_deref(), Some("Looking around"));
+    }
+
+    /// A Character whose Behaviors are named in Chinese (the Zsiga pack):
+    /// the marker line parses, plays the Behavior, and only the dialogue is
+    /// spoken — same line, next line, or no space after the colon.
+    #[test]
+    fn a_chinese_behavior_marker_is_not_spoken() {
+        for reply in [
+            "behavior: 打招呼 中午好文杰，吃过饭了吗？",
+            "behavior:打招呼 中午好文杰，吃过饭了吗？",
+            "behavior: 打招呼\n中午好文杰，吃过饭了吗？",
+        ] {
+            let woken =
+                directing(Scripted::says(reply), ["打招呼", "陪聊"]).wake_and_near_miss(&typed("中午好"));
+            match &woken.wake {
+                Wake::Proposed(proposal) => {
+                    assert_eq!(proposal.behavior, "打招呼", "{reply:?}");
+                    assert_eq!(
+                        proposal.dialogue.as_deref(),
+                        Some("中午好文杰，吃过饭了吗？"),
+                        "{reply:?}"
+                    );
+                }
+                other => panic!("chinese marker should propose 打招呼 for {reply:?}, not {other:?}"),
+            }
+        }
+        // An undeclared Chinese name is a marked near miss: dialogue still
+        // speaks clean, without the marker.
+        let woken = directing(Scripted::says("behavior: 跳舞 来跳舞吧"), ["打招呼"])
+            .wake_and_near_miss(&typed("来"));
+        match &woken.wake {
+            Wake::Proposed(proposal) => {
+                assert!(proposal.behavior.is_empty(), "{proposal:?}");
+                assert_eq!(proposal.dialogue.as_deref(), Some("来跳舞吧"));
+            }
+            other => panic!("marked near miss should speak dialogue, not {other:?}"),
+        }
+        // No marker at all: plain dialogue is untouched.
+        let woken = directing(Scripted::says("中午好文杰"), ["打招呼"]).wake(&typed("中午好"));
+        match &woken {
+            Wake::Proposed(proposal) => {
+                assert_eq!(proposal.dialogue.as_deref(), Some("中午好文杰"));
+            }
+            other => panic!("plain dialogue should speak, not {other:?}"),
+        }
     }
 
     /// Any sentence end opens a glued marker, and a marked name is read at any

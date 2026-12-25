@@ -109,7 +109,8 @@ function humanizeActivity(status) {
     const readable = humanizeBehavior(status.behavior);
     if (readable) {
       // In parentheses, so the Animation never reads as a second Behavior.
-      const art = asked && asked !== NONE ? asked.replace(/[_-]/g, " ") : null;
+      const art =
+        asked && asked !== NONE ? (nameLabel(asked) ?? asked.replace(/[_-]/g, " ")) : null;
       return art && art.toLowerCase() !== readable.toLowerCase() ? `${readable} (${art})` : readable;
     }
   }
@@ -136,7 +137,7 @@ function humanizeBehavior(behavior) {
     return null;
   }
 
-  return cleanName(behavior);
+  return nameLabel(behavior) ?? cleanName(behavior);
 }
 
 function humanizeAnimation(animation) {
@@ -144,7 +145,7 @@ function humanizeAnimation(animation) {
     return null;
   }
 
-  return cleanName(animation);
+  return nameLabel(animation) ?? cleanName(animation);
 }
 
 function humanizePrimitive(primitive) {
@@ -152,7 +153,7 @@ function humanizePrimitive(primitive) {
     return null;
   }
 
-  return cleanName(primitive);
+  return nameLabel(primitive) ?? cleanName(primitive);
 }
 
 function humanizeHappened(happened) {
@@ -170,6 +171,51 @@ function humanizeHappened(happened) {
   };
 
   return map[happened] || `刚${happened}`;
+}
+
+// Engine and shipped-pack names the plain line would otherwise show in
+// English (`Idle · 刚被戳了一下`). Character-authored names not listed
+// here (the Zsiga pack's are already Chinese) pass through untouched.
+const NAME_LABELS = {
+  idle: "空闲",
+  idle_breathe: "空闲",
+  walk: "走路",
+  sit: "坐下",
+  sleep: "睡觉",
+  nap: "打盹",
+  talk: "说话",
+  listen: "听着",
+  climb: "爬边",
+  fall: "掉落",
+  land: "落地",
+  react: "反应",
+  hold: "抓边",
+  grab: "被拎起",
+  jump: "跳跃",
+  wave: "挥手",
+  greet: "打招呼",
+  stroll: "散步",
+  prowl: "巡逻",
+  ponder: "思考",
+  supervise: "盯着",
+  inspect: "查看",
+  meditate: "冥想",
+  power_down: "关机",
+  fidget: "摆弄",
+  perch: "挂边",
+  drag: "被拖着",
+  throw: "被扔",
+  summon: "被召唤",
+  poke: "被戳",
+  chat: "陪聊",
+  think: "思考",
+  waiting: "等待",
+  failed: "失败",
+};
+
+function nameLabel(raw) {
+  if (!raw) return null;
+  return NAME_LABELS[raw.toLowerCase()] ?? null;
 }
 
 function cleanName(raw) {
