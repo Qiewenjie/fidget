@@ -123,10 +123,12 @@ pub(crate) fn start(shared: Arc<Shared>) {
 /// waiting on a turn, so there is no one to hand an error to, and a
 /// peek that fails must never take the adapter down with it.
 fn dial_and_deliver(shared: &Shared, label: &str, message: &str, image: Option<&BridgeImage>) {
-    let Some(session_id) = shared.session() else {
-        eprintln!("muse-acp: {label} skipped, no session yet");
-        return;
-    };
+    // Cold start: no ACP session opened yet (Fidget opens them lazily
+    // on the first prompt). Address `muse-1`, the id the first
+    // `session/new` will mint, instead of skipping — the bridge
+    // session is configured all along, and skipping here is what made
+    // perception silently dead after every restart until first chat.
+    let session_id = shared.session().unwrap_or_else(|| "muse-1".to_string());
     let mut config = (*shared.config).clone();
     config.wait_secs = config.wait_secs.min(PERCEPTION_WAIT_CAP_SECS);
     eprintln!(
@@ -331,18 +333,34 @@ fn app_open_prompt(app: &str) -> String {
     )
 }
 
+/// How long a captured app-open may wait for a busy bridge before
+/// the greeting would land stale and is dropped instead.
+#[cfg_attr(not(windows), allow(dead_code))]
+const APP_OPEN_PENDING_TTL: Duration = Duration::from_secs(2 * 60);
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn app_open_pending_expired(age: Duration) -> bool {
+    age > APP_OPEN_PENDING_TTL
+}
+
 /// Foreground-window watcher, the old pet's app awareness: every 20
 /// seconds, a title change landing on a known app earns one line,
 /// at most one per 10 minutes, daytime only, under the same
-/// `screen_peek` switch as the peek. A busy bridge skips the title
-/// rather than queueing a stale greeting behind a long task.
+/// `screen_peek` switch as the peek. A busy bridge does not consume
+/// the opening: it stays pending and retries each round, expiring
+/// after two minutes so a greeting never lands stale behind a long
+/// task. No session gate: from a cold start the dial addresses
+/// `muse-1` (see `dial_and_deliver`), so opening an app right after
+/// a restart greets without waiting for a first chat.
 #[cfg(windows)]
 fn app_awareness_loop(shared: Arc<Shared>, data_dir: PathBuf) {
     let mut last_title: Option<String> = None;
     let mut last_line: Option<std::time::Instant> = None;
+    let mut pending: Option<(&'static str, std::time::Instant)> = None;
     loop {
         std::thread::sleep(Duration::from_secs(20));
         if !in_peek_window(win::local_hour()) || !screen_peek_enabled(&data_dir) {
+            pending = None;
             continue;
         }
         let Some(title) = win::foreground_title() else {
@@ -355,21 +373,33 @@ fn app_awareness_loop(shared: Arc<Shared>, data_dir: PathBuf) {
         let changed = last_title.as_deref() != Some(title.as_str());
         let first = last_title.is_none();
         last_title = Some(title.clone());
-        if first || !changed {
-            continue;
+        if changed && !first {
+            match known_app(&title) {
+                Some(app)
+                    if !last_line.is_some_and(|at| at.elapsed() < Duration::from_secs(10 * 60)) =>
+                {
+                    pending = Some((app, std::time::Instant::now()));
+                }
+                // Moved on to something else (or still cooling down):
+                // a pending greeting for the previous window is stale.
+                _ => pending = None,
+            }
         }
-        let Some(app) = known_app(&title) else {
+        let Some((app, captured)) = pending else {
             continue;
         };
-        if last_line.is_some_and(|at| at.elapsed() < Duration::from_secs(10 * 60)) {
+        if app_open_pending_expired(captured.elapsed()) {
+            eprintln!("muse-acp: app-open {app} dropped, pending too long");
+            pending = None;
             continue;
         }
-        if shared.session().is_none() || shared.prompt_in_flight() {
+        if shared.prompt_in_flight() {
             continue;
         }
         let Some(_guard) = shared.bridge_lock.try_lock().ok() else {
             continue;
         };
+        pending = None;
         last_line = Some(std::time::Instant::now());
         eprintln!("muse-acp: app-open {app}, greeting");
         dial_and_deliver(&shared, "app-open", &app_open_prompt(app), None);
@@ -546,8 +576,7 @@ enum VoicePhase {
 static VOICE_CHILD: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
 static VOICE_PHASE: std::sync::Mutex<VoicePhase> = std::sync::Mutex::new(VoicePhase::Off);
 static VOICE_DATA_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-static VOICE_CLICKED_AT: std::sync::Mutex<Option<std::time::Instant>> =
-    std::sync::Mutex::new(None);
+static VOICE_CLICKED_AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
 fn voice_phase() -> VoicePhase {
     *VOICE_PHASE.lock().unwrap_or_else(|e| e.into_inner())
@@ -678,9 +707,7 @@ fn voice_toggle(data_dir: &Path) {
     let _ = VOICE_DATA_DIR.set(data_dir.to_path_buf());
     match voice_phase() {
         VoicePhase::Connecting | VoicePhase::On => {
-            if let Some(mut child) =
-                VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner()).take()
-            {
+            if let Some(mut child) = VOICE_CHILD.lock().unwrap_or_else(|e| e.into_inner()).take() {
                 let _ = child.kill();
                 let _ = child.wait();
             }
@@ -782,7 +809,10 @@ fn say_loop(shared: Arc<Shared>) {
     };
     eprintln!(
         "muse-acp: voice say listener on {}",
-        listener.local_addr().map(|a| a.to_string()).unwrap_or_default()
+        listener
+            .local_addr()
+            .map(|a| a.to_string())
+            .unwrap_or_default()
     );
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
@@ -944,9 +974,9 @@ mod win {
         RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowTextW,
-        SystemParametersInfoW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-        SM_YVIRTUALSCREEN, SPI_GETSCREENSAVERRUNNING, WM_HOTKEY,
+        GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowTextW, SystemParametersInfoW,
+        SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+        SPI_GETSCREENSAVERRUNNING, WM_HOTKEY,
     };
 
     /// Ctrl+Alt+A, chosen because nothing common claims it. If another
@@ -1075,7 +1105,6 @@ mod win {
         let end = name.iter().position(|&c| c == 0).unwrap_or(name.len());
         String::from_utf16_lossy(&name[..end]) != "Default"
     }
-
 
     /// RAII for the GDI objects a screenshot borrows, so an early
     /// return cannot leak a DC or bitmap into a long-lived process.
@@ -1220,6 +1249,16 @@ mod tests {
         let prompt = app_open_prompt("链家");
         assert!(prompt.contains("刚打开了「链家」"));
         assert!(!prompt.contains("behavior"));
+    }
+
+    #[test]
+    fn app_open_pending_expires_after_two_minutes() {
+        assert!(!app_open_pending_expired(Duration::ZERO));
+        assert!(!app_open_pending_expired(Duration::from_secs(20)));
+        assert!(!app_open_pending_expired(APP_OPEN_PENDING_TTL));
+        assert!(app_open_pending_expired(
+            APP_OPEN_PENDING_TTL + Duration::from_secs(1)
+        ));
     }
 
     #[test]
