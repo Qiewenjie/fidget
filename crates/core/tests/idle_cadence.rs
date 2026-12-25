@@ -614,7 +614,7 @@ fn a_chat_line_resets_sleep() {
 }
 
 #[test]
-fn a_long_dwell_resets_sleep_without_replacing_the_short_dwell() {
+fn a_long_dwell_resets_sleep_without_addressing_the_director() {
     let character = character(Some("idle_gesture_every_s = [30, 30]"), 1, 0);
     let mut engine = rested(&character, 1);
     let at = engine.tick(&world(100)).position;
@@ -625,8 +625,8 @@ fn a_long_dwell_resets_sleep_without_replacing_the_short_dwell() {
     };
     let noticed = engine.tick(&on_sprite(500));
     assert!(
-        noticed.addressed,
-        "the 400ms dwell still addresses the Director"
+        !noticed.addressed,
+        "hover alone never addresses the Director"
     );
     assert_ne!(noticed.state, State::Asleep);
 

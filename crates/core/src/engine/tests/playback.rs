@@ -1395,7 +1395,7 @@ fn a_possessed_sprite_under_a_resting_cursor_does_not_address() {
             x: engine.position.x,
             y: engine.position.y,
         },
-        elapsed_ms: DWELL_MS + 1,
+        elapsed_ms: 401,
         ..snapshot(16)
     };
     engine.set_possessed(true);
@@ -1406,7 +1406,7 @@ fn a_possessed_sprite_under_a_resting_cursor_does_not_address() {
 
     engine.set_possessed(false);
     let released = engine.tick(&on_sprite);
-    assert!(released.addressed, "the same dwell addresses once released");
+    assert!(!released.addressed, "hover alone never addresses");
 }
 
 #[test]
@@ -1569,53 +1569,25 @@ fn a_poke_plays_one_pass_of_the_react_art_then_idles() {
 }
 
 #[test]
-fn dwell_addresses_the_director() {
+fn dwell_never_addresses_the_director() {
     let mut engine = a_resting_sprite();
     let sprite_x = engine.position.x;
     let sprite_y = engine.position.y;
 
-    let on_sprite = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x,
-            y: sprite_y,
-        },
-        ..snapshot(16)
-    });
-    assert!(!on_sprite.addressed, "not addressed yet");
-
-    // Cursor rests for half the dwell threshold.
-    let dwelling = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x,
-            y: sprite_y,
-        },
-        elapsed_ms: DWELL_MS / 2,
-        ..snapshot(16)
-    });
-    assert!(!dwelling.addressed, "still not addressed yet");
-
-    let addressed = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x,
-            y: sprite_y,
-        },
-        elapsed_ms: DWELL_MS / 2 + 1,
-        ..snapshot(16)
-    });
-    assert!(addressed.addressed, "addressed after dwell threshold");
-    assert_eq!(addressed.animation, "talk", "plays talk's first moment");
-
-    let still_dwelling = engine.tick(&WorldSnapshot {
-        cursor: Point {
-            x: sprite_x,
-            y: sprite_y,
-        },
-        ..snapshot(16)
-    });
-    assert!(
-        !still_dwelling.addressed,
-        "addressed only once per dwell session"
-    );
+    // The cursor rests on the sprite well past the old dwell threshold:
+    // no wake, no Talk. Only a click addresses her.
+    for elapsed_ms in [16, 200, 201, 5_000] {
+        let frame = engine.tick(&WorldSnapshot {
+            cursor: Point {
+                x: sprite_x,
+                y: sprite_y,
+            },
+            elapsed_ms,
+            ..snapshot(16)
+        });
+        assert!(!frame.addressed, "hover never addresses");
+        assert_ne!(frame.animation, "talk", "hover starts no line");
+    }
 }
 
 /// An Engine whose `react` art is `pass`, and nothing else in its plan.

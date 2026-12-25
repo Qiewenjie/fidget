@@ -1,9 +1,11 @@
 //! Perception: the pet occasionally sees the screen, or a file dropped
 //! on it, and says something about it.
 //!
-//! Three triggers, one delivery path. A background thread peeks at the
+//! Four triggers, one delivery path. A background thread peeks at the
 //! screen every 12–30 minutes during the day (Windows only, gated by
-//! the `screen_peek` setting); Ctrl+Alt+A opens a region selection on demand; and
+//! the `screen_peek` setting); a foreground-window watcher greets a
+//! newly opened known app (same setting); Ctrl+Alt+A opens a region
+//! selection on demand; and
 //! the app drops `perception-inbox-*.json` request files into the data
 //! directory for drag-and-drop and its own peek button. Every trigger
 //! dials the bridge with an image (or text, for dropped text files),
@@ -108,7 +110,12 @@ pub(crate) fn start(shared: Arc<Shared>) {
         std::thread::spawn(move || win::hotkey_loop(shared, data_dir));
     }
     #[cfg(windows)]
-    std::thread::spawn(move || peek_loop(shared, data_dir));
+    {
+        let (shared, data_dir) = (shared.clone(), data_dir.clone());
+        std::thread::spawn(move || peek_loop(shared, data_dir));
+    }
+    #[cfg(windows)]
+    std::thread::spawn(move || app_awareness_loop(shared, data_dir));
 }
 
 /// Dial the bridge for one perception trigger and speak the reply.
@@ -285,6 +292,88 @@ fn peek_once(shared: &Shared, data_dir: &Path) -> PeekOutcome {
         Err(why) => eprintln!("muse-acp: peek screenshot failed: {why}"),
     }
     PeekOutcome::Done
+}
+
+/// Apps she greets when they come to the front, the old pet's list.
+/// The window title is matched locally and never sent: she hears only
+/// the app name.
+const KNOWN_APPS: &[&str] = &[
+    "链家",
+    "微信",
+    "Steam",
+    "Google Chrome",
+    "Microsoft Edge",
+    "剪映",
+    "Excel",
+    "Word",
+    "PowerPoint",
+    "Visual Studio",
+    "网易云音乐",
+    "QQ音乐",
+    "哔哩哔哩",
+    "抖音",
+];
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn known_app(title: &str) -> Option<&'static str> {
+    let lower = title.to_lowercase();
+    KNOWN_APPS
+        .iter()
+        .find(|app| lower.contains(&app.to_lowercase()))
+        .copied()
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn app_open_prompt(app: &str) -> String {
+    format!(
+        "【桌面小人主动搭话】文杰刚打开了「{app}」。用一句话俏皮地跟他搭话，\
+         一到两句口语，不要提系统提醒，不要用 emoji。"
+    )
+}
+
+/// Foreground-window watcher, the old pet's app awareness: every 20
+/// seconds, a title change landing on a known app earns one line,
+/// at most one per 10 minutes, daytime only, under the same
+/// `screen_peek` switch as the peek. A busy bridge skips the title
+/// rather than queueing a stale greeting behind a long task.
+#[cfg(windows)]
+fn app_awareness_loop(shared: Arc<Shared>, data_dir: PathBuf) {
+    let mut last_title: Option<String> = None;
+    let mut last_line: Option<std::time::Instant> = None;
+    loop {
+        std::thread::sleep(Duration::from_secs(20));
+        if !in_peek_window(win::local_hour()) || !screen_peek_enabled(&data_dir) {
+            continue;
+        }
+        let Some(title) = win::foreground_title() else {
+            continue;
+        };
+        if title.is_empty() {
+            continue;
+        }
+        // The first title seen is the baseline, not an opening.
+        let changed = last_title.as_deref() != Some(title.as_str());
+        let first = last_title.is_none();
+        last_title = Some(title.clone());
+        if first || !changed {
+            continue;
+        }
+        let Some(app) = known_app(&title) else {
+            continue;
+        };
+        if last_line.is_some_and(|at| at.elapsed() < Duration::from_secs(10 * 60)) {
+            continue;
+        }
+        if shared.session().is_none() || shared.prompt_in_flight() {
+            continue;
+        }
+        let Some(_guard) = shared.bridge_lock.try_lock().ok() else {
+            continue;
+        };
+        last_line = Some(std::time::Instant::now());
+        eprintln!("muse-acp: app-open {app}, greeting");
+        dial_and_deliver(&shared, "app-open", &app_open_prompt(app), None);
+    }
 }
 
 /// Daytime only, 09:00–21:00 local. The pet does not watch the screen
@@ -857,6 +946,7 @@ mod win {
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetClassNameW, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowRect,
+        GetWindowTextW,
         SystemParametersInfoW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
         SM_YVIRTUALSCREEN, SPI_GETSCREENSAVERRUNNING, WM_HOTKEY,
     };
@@ -902,6 +992,27 @@ mod win {
                 eprintln!("muse-acp: Ctrl+Alt+A pressed, opening selection");
                 super::hotkey_select(&shared);
             }
+        }
+    }
+
+    /// The foreground window's title, for local matching only. The
+    /// caller never sends it anywhere; only a matched app name leaves
+    /// this process.
+    pub fn foreground_title() -> Option<String> {
+        // SAFETY: GetForegroundWindow may return null; GetWindowTextW
+        // writes at most the buffer length we pass and reports how
+        // many UTF-16 units it wrote.
+        unsafe {
+            let foreground = GetForegroundWindow();
+            if foreground.is_null() {
+                return None;
+            }
+            let mut buf = [0u16; 256];
+            let len = GetWindowTextW(foreground, buf.as_mut_ptr(), buf.len() as i32);
+            if len <= 0 {
+                return None;
+            }
+            Some(String::from_utf16_lossy(&buf[..len as usize]))
         }
     }
 
@@ -1135,6 +1246,23 @@ mod tests {
             std::env::temp_dir().join(format!("muse-acp-perception-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn known_apps_match_titles_case_insensitively() {
+        assert_eq!(known_app("链家房源系统 - Google Chrome"), Some("链家"));
+        assert_eq!(known_app("微信"), Some("微信"));
+        assert_eq!(known_app("STEAM"), Some("Steam"));
+        assert_eq!(known_app("报告.docx - Word"), Some("Word"));
+        assert_eq!(known_app("记事本"), None);
+        assert_eq!(known_app(""), None);
+    }
+
+    #[test]
+    fn app_open_prompt_names_only_the_app() {
+        let prompt = app_open_prompt("链家");
+        assert!(prompt.contains("刚打开了「链家」"));
+        assert!(!prompt.contains("behavior"));
     }
 
     #[test]

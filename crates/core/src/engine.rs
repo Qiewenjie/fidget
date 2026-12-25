@@ -327,7 +327,7 @@ pub struct Frame {
     /// renderer can mirror the art by it without flicker at rest.
     pub facing: f64,
     /// Whether the user addressed the character this tick: a settled Poke, a
-    /// Summon, a Menu, a pickup, a Throw or a Dwell. The Shell wakes the
+    /// Summon, a Menu, a pickup or a Throw. The Shell wakes the
     /// session from this bit.
     pub addressed: bool,
     /// The cue this interaction earned, if one landed. A one-tick pulse like
@@ -383,8 +383,8 @@ const PRIMITIVE_MS: u32 = 600;
 const POKE_COOLDOWN_MS: u32 = 2_500;
 
 /// How long the cursor rests inside the dwell radius before that counts as
-/// the user staying, and resets sleep. Longer than `DWELL_MS`, which only
-/// addresses the Director.
+/// the user staying, and resets sleep. Resting on the sprite never
+/// addresses the Director by itself.
 const SLEEP_DWELL_MS: u32 = 10_000;
 
 /// How long a sprite rests on a Perch before leaving sit and idling in place.
@@ -443,13 +443,8 @@ const YANK_WINDOW_S: f64 = 0.1;
 /// on the sprite, far enough not to jump at every scroll or window move.
 const NEAR_RADIUS: f64 = 150.0;
 
-/// How long the cursor rests on the sprite to count as Dwell, in milliseconds.
-/// Passing over does not wake the Director; addressing it on purpose feels
-/// immediate.
-const DWELL_MS: u32 = 400;
-
-/// How close the cursor must be to count as Dwell, in points. 30 is a typical
-/// sprite half-width. `NEAR_RADIUS` would address from a window away.
+/// How close the cursor must be to count toward the sleep dwell, in points.
+/// 30 is a typical sprite half-width.
 const DWELL_RADIUS: f64 = 30.0;
 
 /// Minimum cursor speed to count as a Rush, in points per second. A flick
@@ -605,8 +600,6 @@ pub struct Engine {
     cursor_near: bool,
     /// Milliseconds the cursor has rested on the sprite without pressing.
     cursor_dwell_ms: u32,
-    /// Whether this dwell session has already addressed the Director.
-    cursor_dwell_addressed: bool,
     /// Last observed cursor position, for Rush velocity calculation.
     last_cursor: Point,
     /// Last observed cursor velocity, for Rush detection.
@@ -697,7 +690,6 @@ impl Engine {
             rush_reaction: CursorReaction::default(),
             cursor_near: false,
             cursor_dwell_ms: 0,
-            cursor_dwell_addressed: false,
             last_cursor: Point::default(),
             cursor_velocity: Point::default(),
             rush_reported: false,
@@ -1063,7 +1055,6 @@ impl Engine {
         // what follows a cursor; this walk keeps going until it runs out.
         if !self.cursor_near && was_near {
             self.cursor_dwell_ms = 0;
-            self.cursor_dwell_addressed = false;
             self.rush_reported = false;
         }
 
@@ -1078,19 +1069,14 @@ impl Engine {
             }
         }
 
-        // The next Director wake is reactive because `addressed` is set. Not
-        // while possessed: the user drives it under the cursor, no dwell.
+        // A resting cursor only feeds the sleep dwell (`long_dwell`): hover
+        // alone never addresses the Director or starts a line. A click is
+        // how the user talks to the sprite.
         let mut addressed = false;
         if cursor_distance < DWELL_RADIUS && !self.possessed {
             self.cursor_dwell_ms = self.cursor_dwell_ms.saturating_add(snapshot.elapsed_ms);
-            if self.cursor_dwell_ms >= DWELL_MS && !self.cursor_dwell_addressed {
-                self.cursor_dwell_addressed = true;
-                addressed = true;
-                started |= self.play(&[Primitive::Talk], AnimationSource::UserInvoked);
-            }
         } else {
             self.cursor_dwell_ms = 0;
-            self.cursor_dwell_addressed = false;
         }
 
         // A walk's velocity outlives its Behavior until the Perch runs out; a
@@ -1368,7 +1354,7 @@ impl Engine {
         }
         // Every way the user reaches for the sprite addresses the Director
         // here and only here. A Poke counts once settled: on its own tick it
-        // may be the first half of a Summon. Dwell sets the same bit above.
+        // may be the first half of a Summon.
         addressed |= snapshot.poke_settled
             || thrown_now
             || matches!(cue, Some(Cue::Pickup))

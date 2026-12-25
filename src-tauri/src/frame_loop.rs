@@ -1802,6 +1802,29 @@ pub(crate) fn run_frame_loop(
                         eprintln!("voice: {voice_seen:?} -> {now:?}, played {behavior}");
                     }
                     voice_seen = now;
+                } else if now != super::perception::VoiceState::Off
+                    && !super::perception::menu_hangup_noted()
+                {
+                    // She holds the phone for the whole connect and the
+                    // whole call. The behavior loops itself in the
+                    // manifest; re-enqueueing each poll is the guard
+                    // that puts the phone back after anything (a poke,
+                    // a reply's gesture) briefly took the screen. No
+                    // dialogue: the transition lines already spoke.
+                    let behavior = match now {
+                        super::perception::VoiceState::Connecting => "接电话",
+                        _ => "通话中",
+                    };
+                    if let Some(first_live) = lives.first() {
+                        if let Some(instance) = roster.get_mut(&first_live.id) {
+                            instance.enqueue(BehaviorProposal {
+                                behavior: behavior.to_string(),
+                                dialogue: None,
+                                direction: None,
+                                source: fidget_core::engine::AnimationSource::UserInvoked,
+                            });
+                        }
+                    }
                 }
             }
 
@@ -2124,7 +2147,12 @@ pub(crate) fn run_frame_loop(
                         // Static keeps the free life going. A session call in
                         // flight is the one exception: do not stack a weight pick
                         // on a proposal that is about to land.
-                        if !slots.waiting(&live.id) && !applied {
+                        // No idle pick while she is on the phone: it would
+                        // take the deferred slot and drop the handset.
+                        if !slots.waiting(&live.id)
+                            && !applied
+                            && voice_seen == super::perception::VoiceState::Off
+                        {
                             proposal = live.director.propose(&Context {
                                 activity: activity.clone(),
                                 recent: live.recent.clone(),

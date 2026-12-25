@@ -82,6 +82,13 @@ pub fn take_menu_hangup() -> bool {
     MENU_HANGUP.swap(false, Ordering::Relaxed)
 }
 
+/// Whether a menu hang-up is still waiting for the status file to flip.
+/// The frame loop's phone-hold re-enqueue reads this without consuming
+/// it, so it never overwrites the hang-up animation the click queued.
+pub fn menu_hangup_noted() -> bool {
+    MENU_HANGUP.load(Ordering::Relaxed)
+}
+
 /// Hand the adapter files the user dropped on the sprite.
 pub fn request_drop(paths: &[PathBuf]) -> io::Result<PathBuf> {
     let paths: Vec<String> = paths
