@@ -188,8 +188,16 @@ pub(crate) struct Shared {
     /// in-flight requests would interleave replies.
     pub(crate) bridge_lock: Mutex<()>,
     /// The most recent ACP session, which is where inbound perception
-    /// chunks are addressed. `None` until Fidget opens a session.
+    /// chunks are addressed. Fidget opens sessions lazily (first prompt
+    /// or wake), so before that this stays `None` and `session()` falls
+    /// back to `muse-1` — the id the first `session/new` will mint —
+    /// once `initialize` has landed. Without the fallback a hotkey
+    /// press right after a restart was skipped as "no session yet"
+    /// even though the bridge session was configured all along.
     latest_session: Mutex<Option<String>>,
+    /// `initialize` has been answered; inbound chunks sent before that
+    /// would race the handshake.
+    initialized: AtomicBool,
     /// The last perception reply, held for the proactive prompt the
     /// inbound chunk triggers. See `take_cached_reply`.
     perception_cache: Mutex<Option<(Instant, String)>>,
@@ -206,16 +214,27 @@ impl Shared {
             pending: Mutex::new(HashMap::new()),
             bridge_lock: Mutex::new(()),
             latest_session: Mutex::new(None),
+            initialized: AtomicBool::new(false),
             perception_cache: Mutex::new(None),
             manual_peek_busy: AtomicBool::new(false),
         }
     }
 
     pub(crate) fn session(&self) -> Option<String> {
-        self.latest_session
+        if let Some(session) = self
+            .latest_session
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .clone()
+        {
+            return Some(session);
+        }
+        // No session opened yet: address the id the first
+        // `session/new` will mint, so perception works from a cold
+        // start instead of waiting for the first chat prompt.
+        self.initialized
+            .load(Ordering::SeqCst)
+            .then(|| "muse-1".to_string())
     }
 
     fn set_session(&self, session_id: &str) {
@@ -608,6 +627,7 @@ pub fn run(config: Config) {
         let has_id = message.get("id").is_some();
         match message.get("method").and_then(Value::as_str) {
             Some("initialize") => {
+                shared.initialized.store(true, Ordering::SeqCst);
                 result(
                     &out,
                     &id,
@@ -1009,12 +1029,18 @@ mod tests {
     #[test]
     fn session_tracking_follows_open_and_close() {
         let shared = shared_for_test();
+        // Before `initialize`, perception has nowhere to address.
         assert_eq!(shared.session(), None);
-        shared.set_session("muse-1");
+        // After it, the cold-start fallback is the id the first
+        // `session/new` will mint, so a hotkey press before any chat
+        // prompt still dials instead of skipping as "no session yet".
+        shared.initialized.store(true, Ordering::SeqCst);
         assert_eq!(shared.session().as_deref(), Some("muse-1"));
+        shared.set_session("muse-2");
+        assert_eq!(shared.session().as_deref(), Some("muse-2"));
+        shared.clear_session("muse-1");
+        assert_eq!(shared.session().as_deref(), Some("muse-2"));
         shared.clear_session("muse-2");
         assert_eq!(shared.session().as_deref(), Some("muse-1"));
-        shared.clear_session("muse-1");
-        assert_eq!(shared.session(), None);
     }
 }
