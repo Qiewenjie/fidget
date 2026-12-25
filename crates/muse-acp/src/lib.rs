@@ -315,15 +315,49 @@ fn error(out: &Out, id: &Value, code: i64, message: &str) {
 }
 
 pub(crate) fn chunk(out: &Out, session_id: &str, text: &str) {
+    chunk_with_id(out, session_id, text, None);
+}
+
+fn chunk_with_id(out: &Out, session_id: &str, text: &str, message_id: Option<&str>) {
+    let mut update = json!({
+        "sessionUpdate": "agent_message_chunk",
+        "content": {"type": "text", "text": text},
+    });
+    if let Some(id) = message_id {
+        update["messageId"] = json!(id);
+    }
     say(
         out,
         &json!({"jsonrpc": "2.0", "method": "session/update", "params": {
             "sessionId": session_id,
-            "update": {
-                "sessionUpdate": "agent_message_chunk",
-                "content": {"type": "text", "text": text},
-            },
+            "update": update,
         }}),
+    );
+}
+
+/// Speak a perception reply outside any turn. Fidget holds between-turn
+/// agent text in an accumulator and only flushes it as an inbound wake
+/// at a boundary — a prompt, an ask, or a chunk whose `messageId`
+/// differs from the one held. A lone chunk with no id is held forever
+/// (the hotkey fired, the bridge answered, and nothing ever bubbled),
+/// so the reply carries a fresh id and an empty chunk with the next
+/// id follows at once to flush it. The empty chunk is then the held
+/// message; its dialogue is empty, so the next boundary emits no wake
+/// for it.
+pub(crate) fn inbound_chunk(out: &Out, session_id: &str, text: &str) {
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let n = SEQ.fetch_add(2, Ordering::SeqCst);
+    chunk_with_id(
+        out,
+        session_id,
+        text,
+        Some(&format!("muse-perception-{n}")),
+    );
+    chunk_with_id(
+        out,
+        session_id,
+        "",
+        Some(&format!("muse-perception-{}", n + 1)),
     );
 }
 
@@ -935,6 +969,41 @@ mod tests {
         shared.cache_reply("stale");
         let later = Instant::now() + PERCEPTION_CACHE_TTL + Duration::from_secs(1);
         assert_eq!(shared.take_cached_reply("wake", later), None);
+    }
+
+    /// Fidget holds between-turn text until a boundary; a chunk whose
+    /// messageId differs from the held one is that boundary. The reply
+    /// must carry an id and be followed by an empty chunk with the
+    /// next id, or it is held forever and never bubbles.
+    #[test]
+    fn inbound_chunk_flushes_itself() {
+        #[derive(Clone, Default)]
+        struct Capture(Arc<Mutex<Vec<u8>>>);
+        impl Write for Capture {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let capture = Capture::default();
+        let out: Out = Arc::new(Mutex::new(Box::new(capture.clone())));
+        inbound_chunk(&out, "muse-1", "behavior: wave\n看到你了");
+        let text = String::from_utf8(capture.0.lock().unwrap().clone()).unwrap();
+        let lines: Vec<Value> = text
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(lines.len(), 2);
+        let first = &lines[0]["params"]["update"];
+        let second = &lines[1]["params"]["update"];
+        assert_eq!(first["content"]["text"], "behavior: wave\n看到你了");
+        assert_eq!(second["content"]["text"], "");
+        let first_id = first["messageId"].as_str().unwrap();
+        let second_id = second["messageId"].as_str().unwrap();
+        assert_ne!(first_id, second_id);
     }
 
     #[test]

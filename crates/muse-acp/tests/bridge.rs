@@ -261,6 +261,15 @@ fn a_dropped_file_speaks_inbound_and_the_wake_replays_the_cache() {
         inbound["params"]["update"]["content"]["text"],
         json!("wave\nsaw the file")
     );
+    // An empty chunk with the next messageId follows at once: that
+    // boundary is what flushes the held reply into an inbound wake.
+    let flush = adapter.read();
+    assert_eq!(flush["method"], json!("session/update"));
+    assert_eq!(flush["params"]["update"]["content"]["text"], json!(""));
+    assert_ne!(
+        flush["params"]["update"]["messageId"],
+        inbound["params"]["update"]["messageId"]
+    );
     let request = requests.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(
         request["message"]

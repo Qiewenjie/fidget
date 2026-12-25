@@ -23,7 +23,7 @@
 //! Manual triggers queue; the person asked, so they wait their turn.
 
 use crate::imaging::{prepare_image, BridgeImage};
-use crate::{ask_bridge, chunk, lock_bridge, Pending, Shared};
+use crate::{ask_bridge, inbound_chunk, lock_bridge, Pending, Shared};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 #[cfg(windows)]
@@ -127,9 +127,20 @@ fn dial_and_deliver(shared: &Shared, label: &str, message: &str, image: Option<&
     };
     let mut config = (*shared.config).clone();
     config.wait_secs = config.wait_secs.min(PERCEPTION_WAIT_CAP_SECS);
+    eprintln!(
+        "muse-acp: {label} dialing bridge{}",
+        match image {
+            Some(image) => format!(" with image ({} base64 chars)", image.data_base64.len()),
+            None => String::new(),
+        }
+    );
     match ask_bridge(&config, message, image, &Pending::new()) {
         Ok(reply) => {
-            chunk(&shared.out, &session_id, &reply);
+            eprintln!(
+                "muse-acp: {label} reply {} chars, delivering inbound",
+                reply.chars().count()
+            );
+            inbound_chunk(&shared.out, &session_id, &reply);
             shared.cache_reply(&reply);
         }
         Err(why) => eprintln!("muse-acp: {label} failed: {why}"),
@@ -533,6 +544,7 @@ mod win {
                 return;
             }
             if msg.message == WM_HOTKEY && msg.wParam as i32 == HOTKEY_ID {
+                eprintln!("muse-acp: Ctrl+Alt+A pressed");
                 manual_peek(&shared, ManualOrigin::Hotkey);
             }
         }
