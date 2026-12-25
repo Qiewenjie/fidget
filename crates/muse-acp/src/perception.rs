@@ -520,14 +520,22 @@ fn voice_toggle(data_dir: &Path) {
 /// like any perception reply (and cache for the Director wake).
 fn say_loop(shared: Arc<Shared>) {
     use std::io::{BufRead, BufReader};
-    let listener = match std::net::TcpListener::bind(("127.0.0.1", 18768)) {
+    // 18768 is the old pet's command port; a ghost listener can hold
+    // it after the old pet exits, so fall back to 18769 (bridge.py
+    // tries both).
+    let listener = match std::net::TcpListener::bind(("127.0.0.1", 18768))
+        .or_else(|_| std::net::TcpListener::bind(("127.0.0.1", 18769)))
+    {
         Ok(listener) => listener,
         Err(why) => {
-            eprintln!("muse-acp: voice say port 18768 unavailable: {why}");
+            eprintln!("muse-acp: voice say ports unavailable: {why}");
             return;
         }
     };
-    eprintln!("muse-acp: voice say listener on 127.0.0.1:18768");
+    eprintln!(
+        "muse-acp: voice say listener on {}",
+        listener.local_addr().map(|a| a.to_string()).unwrap_or_default()
+    );
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let shared = shared.clone();
