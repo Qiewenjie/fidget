@@ -1039,8 +1039,8 @@ async function start() {
   try {
     if (await window.__TAURI__.core.invoke("overlay_traces_cadence")) {
       cadence = [];
-      document.body.style.background = "rgba(255,0,0,0.18)";
     }
+    document.body.style.background = "rgba(255,0,0,0.35)";
   } catch (err) {
     console.error("overlay_traces_cadence", err);
   }
