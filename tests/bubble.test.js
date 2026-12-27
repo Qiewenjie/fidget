@@ -13,6 +13,7 @@ import {
   createBubbleMachine,
   THINKING_GRACE_MS,
   THINKING_MIN_HOLD_MS,
+  REAL_MIN_DURATION_MS,
 } from "../src/bubble.js";
 
 const testMeasureFn = (text) => ({ width: text.length * 8 });
@@ -254,6 +255,7 @@ function machineHarness() {
     cancel(id) {
       timers.delete(id);
     },
+    now: () => now,
   });
   // Steps timer by timer so a callback that schedules (the grace arming the
   // min-hold) sees the clock at its own fire time, the way real timers do.
@@ -652,4 +654,86 @@ test("hover revives the last real reply within a minute, never a default line", 
   clock += 61_000;
   machine.hoverRevive();
   assert.equal(shown.length, 3);
+});
+
+
+test("real replies queue instead of replacing each other unseen", () => {
+  const { machine, calls, advance, placement, surface } = machineHarness();
+  const real = (text) => placement({ dialogue: text, dialogue_real: true });
+
+  machine.event(real("first"));
+  machine.frame(real("first"));
+  advance(14_000 - REAL_MIN_DURATION_MS); // 4s in: still first's window
+  machine.event(real("second"));
+  machine.frame(real("second"));
+  assert.deepEqual(calls, ["showSpeech:first"], "second queues, does not replace");
+
+  advance(REAL_MIN_DURATION_MS - 4_000 - 1);
+  assert.deepEqual(calls, ["showSpeech:first"], "first holds its full window");
+  advance(1);
+  assert.deepEqual(
+    calls,
+    ["showSpeech:first", "showSpeech:second"],
+    "second shows when first's window ends, no blank between",
+  );
+  advance(REAL_MIN_DURATION_MS);
+  assert.equal(surface(), null, "queue drained, bubble hides");
+});
+
+test("a local default line never takes the bubble from a real line", () => {
+  const { machine, calls, advance, placement } = machineHarness();
+  const real = placement({ dialogue: "real", dialogue_real: true });
+  machine.event(real);
+  machine.frame(real);
+
+  const local = placement({ dialogue: "default", dialogue_real: false });
+  machine.event(local);
+  machine.frame(local);
+  assert.deepEqual(calls, ["showSpeech:real"], "default dropped behind a real line");
+
+  // Also while a real line waits in the queue.
+  const queued = placement({ dialogue: "queued", dialogue_real: true });
+  machine.event(queued);
+  machine.frame(queued);
+  machine.event(local);
+  machine.frame(local);
+  advance(REAL_MIN_DURATION_MS);
+  assert.deepEqual(calls, ["showSpeech:real", "showSpeech:queued"]);
+});
+
+test("a chat reply jumps the queue, and takes over past half the window", () => {
+  const { machine, calls, advance, placement } = machineHarness();
+  const real = (text) => placement({ dialogue: text, dialogue_real: true });
+
+  machine.event(real("peek"));
+  machine.frame(real("peek"));
+  machine.event(real("app-open"));
+  machine.frame(real("app-open"));
+
+  // User sends a quick message; the reply lands before half the peek
+  // window, so it queues ahead of the app-open line.
+  machine.aiTurnStarted();
+  advance(1_000);
+  machine.event(real("chat reply"));
+  machine.frame(real("chat reply"));
+  assert.deepEqual(calls, ["showSpeech:peek"], "peek keeps its window");
+
+  advance(REAL_MIN_DURATION_MS - 1_000);
+  assert.deepEqual(
+    calls,
+    ["showSpeech:peek", "showSpeech:chat reply"],
+    "chat reply shows before the earlier-queued app-open line",
+  );
+  advance(REAL_MIN_DURATION_MS);
+  assert.deepEqual(calls.at(-1), "showSpeech:app-open");
+
+  // Past half the window, a chat reply takes over at once.
+  const h2 = machineHarness();
+  h2.machine.event(h2.placement({ dialogue: "peek", dialogue_real: true }));
+  h2.machine.frame(h2.placement({ dialogue: "peek", dialogue_real: true }));
+  h2.machine.aiTurnStarted();
+  h2.advance(REAL_MIN_DURATION_MS / 2);
+  h2.machine.event(h2.placement({ dialogue: "answer", dialogue_real: true }));
+  h2.machine.frame(h2.placement({ dialogue: "answer", dialogue_real: true }));
+  assert.deepEqual(h2.calls, ["showSpeech:peek", "showSpeech:answer"]);
 });

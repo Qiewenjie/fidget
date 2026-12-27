@@ -56,6 +56,12 @@ export function wrapText(text, maxWidth, measureFn) {
   return { lines, truncated };
 }
 
+// A real reply holds the bubble at least this long, and later real
+// replies queue behind it instead of replacing it unseen: timed,
+// app-open and peek replies can land seconds apart. The queue is
+// short; overflow drops the oldest non-chat line first.
+export const REAL_MIN_DURATION_MS = 10_000;
+export const REAL_QUEUE_MAX = 3;
 export const THINKING_GRACE_MS = 250;
 // A real reply (chat/perception/voice) can be re-read by hovering the
 // sprite within a minute of it landing, like the old pet. Local
@@ -72,6 +78,10 @@ export function createBubbleMachine(io) {
   const now = io.now ?? (() => Date.now());
   let lastReal = null;
   let revived = false;
+  // What the bubble shows now: {kind: real|ask|default|revived, text,
+  // priority, startedAt, duration}. Real lines waiting their turn.
+  let current = null;
+  const realQueue = [];
 
   let pendingDialogue = null;
   let pendingAsk = false;
@@ -89,6 +99,45 @@ export function createBubbleMachine(io) {
   // The Engine raised thinking for this turn. The flag falling after that
   // ends a turn that produced no line.
   let aiTurnSeen = false;
+
+  function showEntry(entry) {
+    revived = entry.kind === "revived";
+    current = { ...entry, startedAt: now() };
+    speechShowing = true;
+    if (entry.kind === "ask") io.showAsk();
+    else io.showSpeech(entry.text);
+    if (speechTimer !== null) cancel(speechTimer);
+    speechTimer = schedule(() => {
+      speechTimer = null;
+      current = null;
+      const next = realQueue.shift();
+      if (next) {
+        showEntry(next);
+        return;
+      }
+      speechShowing = false;
+      io.hideSpeech();
+      // Only now may a turn still in flight surface its indicator.
+      if (thinking && graceTimer === null && !thinkingShown) armGrace();
+    }, entry.duration);
+  }
+
+  function enqueueReal(entry) {
+    if (entry.priority) {
+      const at = realQueue.findIndex((queued) => !queued.priority);
+      if (at === -1) realQueue.push(entry);
+      else realQueue.splice(at, 0, entry);
+    } else {
+      realQueue.push(entry);
+    }
+    while (realQueue.length > REAL_QUEUE_MAX) {
+      const drop = realQueue.findIndex((queued) => !queued.priority);
+      // All queued lines are chat replies: a new non-chat line is the
+      // one to lose; otherwise the oldest non-chat line goes.
+      if (drop === -1) realQueue.pop();
+      else realQueue.splice(drop, 1);
+    }
+  }
 
   function hideThinkingNow() {
     if (graceTimer !== null) {
@@ -121,7 +170,9 @@ export function createBubbleMachine(io) {
   return {
     // Every delivered placement, straight from the event listener.
     event(placement) {
-      if (placement.dialogue) pendingDialogue = placement.dialogue;
+      if (placement.dialogue) {
+        pendingDialogue = { text: placement.dialogue, real: Boolean(placement.dialogue_real) };
+      }
       if (placement.asking) pendingAsk = true;
     },
 
@@ -135,24 +186,60 @@ export function createBubbleMachine(io) {
       // A hidden sprite speaks to nobody. The pulse is consumed, not queued,
       // or the line pops up when the sprite next fades in.
       if ((dialogue || ask) && placement.visible) {
-        if (dialogue && placement.dialogue_real) {
-          lastReal = { text: dialogue, at: now() };
-        }
-        revived = false;
+        const real = Boolean(dialogue && (dialogue.real || placement.dialogue_real));
+        // A reply to the user's own quick message is the one line that
+        // may jump the queue; aiTurnPending is latched until it lands.
+        const priority = real && aiTurnPending;
+        if (real) lastReal = { text: dialogue.text, at: now() };
         aiTurnPending = false;
-        hideThinkingNow();
-        if (speechTimer !== null) cancel(speechTimer);
-        speechShowing = true;
-        if (ask) io.showAsk();
-        else io.showSpeech(dialogue);
-        // The pointer to Chat carries a control, so it gets the longest window.
-        speechTimer = schedule(() => {
-          speechTimer = null;
-          speechShowing = false;
-          io.hideSpeech();
-          // Only now may a turn still in flight surface its indicator.
-          if (thinking && graceTimer === null && !thinkingShown) armGrace();
-        }, ask ? MAX_DURATION_MS : bubbleDuration(dialogue));
+        const busyReal = current && (current.kind === "real" || current.kind === "ask");
+        if (!real && !ask && (busyReal || realQueue.length > 0 || revived)) {
+          // A local default line never takes the bubble from a real
+          // line showing or waiting, nor from a revived one.
+        } else if ((real || ask) && busyReal) {
+          const entry = ask
+            ? { kind: "ask", text: null, priority: false, duration: MAX_DURATION_MS }
+            : {
+                kind: "real",
+                text: dialogue.text,
+                priority,
+                duration: Math.max(REAL_MIN_DURATION_MS, bubbleDuration(dialogue.text)),
+              };
+          // A chat reply may take over a non-chat real line that has
+          // already had half its window; otherwise it queues first.
+          if (
+            priority &&
+            current.kind === "real" &&
+            !current.priority &&
+            now() - current.startedAt >= current.duration / 2
+          ) {
+            hideThinkingNow();
+            showEntry(entry);
+          } else {
+            enqueueReal(entry);
+          }
+        } else {
+          hideThinkingNow();
+          if (ask) {
+            // The pointer to Chat carries a control, so it gets the
+            // longest window.
+            showEntry({ kind: "ask", text: null, priority: false, duration: MAX_DURATION_MS });
+          } else if (real) {
+            showEntry({
+              kind: "real",
+              text: dialogue.text,
+              priority,
+              duration: Math.max(REAL_MIN_DURATION_MS, bubbleDuration(dialogue.text)),
+            });
+          } else {
+            showEntry({
+              kind: "default",
+              text: dialogue.text,
+              priority: false,
+              duration: bubbleDuration(dialogue.text),
+            });
+          }
+        }
       }
 
       // This overlay lost bubble ownership. A non-owner must not keep thinking
@@ -203,10 +290,11 @@ export function createBubbleMachine(io) {
     // Pointer back on the sprite: re-show the last real reply if it
     // landed within the revive window and nothing is speaking now.
     hoverRevive() {
-      if (speechShowing || thinkingShown || !lastReal) return;
+      if (speechShowing || thinkingShown || realQueue.length > 0 || !lastReal) return;
       if (now() - lastReal.at > REVIVE_WINDOW_MS) return;
       revived = true;
       speechShowing = true;
+      current = { kind: "revived", text: lastReal.text, priority: false, startedAt: now(), duration: 0 };
       io.showSpeech(lastReal.text);
     },
 
@@ -215,6 +303,7 @@ export function createBubbleMachine(io) {
     hoverEnd() {
       if (!revived) return;
       revived = false;
+      current = null;
       speechShowing = false;
       io.hideSpeech();
     },
@@ -224,23 +313,31 @@ export function createBubbleMachine(io) {
       aiTurnPending = true;
       aiTurnSeen = false;
       thinking = true;
-      if (speechTimer !== null) {
-        cancel(speechTimer);
-        speechTimer = null;
-      }
-      if (speechShowing) {
-        speechShowing = false;
-        io.hideSpeech();
+      // A real line on screen keeps its window; the reply queues or
+      // takes over by the usual rule. Only a default/revived line
+      // clears for the dots.
+      const keepReal = current && (current.kind === "real" || current.kind === "ask");
+      if (!keepReal) {
+        if (speechTimer !== null) {
+          cancel(speechTimer);
+          speechTimer = null;
+        }
+        if (speechShowing) {
+          speechShowing = false;
+          current = null;
+          revived = false;
+          io.hideSpeech();
+        }
       }
       if (graceTimer !== null) {
         cancel(graceTimer);
         graceTimer = null;
       }
-      if (!thinkingShown) {
+      if (!keepReal && !thinkingShown) {
         thinkingShown = true;
         io.showThinking();
       }
-      if (minHoldTimer === null) {
+      if (!keepReal && minHoldTimer === null) {
         minHoldTimer = schedule(() => {
           minHoldTimer = null;
           if (!thinking) hideThinkingNow();
@@ -259,6 +356,8 @@ export function createBubbleMachine(io) {
     hideAllNow() {
       lastReal = null;
       revived = false;
+      current = null;
+      realQueue.length = 0;
       aiTurnPending = false;
       hideThinkingNow();
       if (speechTimer !== null) {
@@ -285,6 +384,9 @@ export function createBubbleMachine(io) {
         speechTimer = null;
       }
       speechShowing = false;
+      current = null;
+      realQueue.length = 0;
+      revived = false;
       io.hideSpeech();
     },
   };
