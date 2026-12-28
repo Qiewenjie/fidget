@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { foldDraft, pressFeedback, processResponse, pruneDraft, render } from "../src/settings.js";
+import { aiDraft, foldDraft, pressFeedback, processResponse, pruneDraft, render } from "../src/settings.js";
 
 function snapshot(name) {
   const read = (kind) =>
@@ -438,4 +438,12 @@ test("a shortcut picker draws under the title of the row it fills", () => {
     "input#set-f-director_base_url",
   ]);
   assert.equal(endpoint.row("base_url_pick"), undefined);
+});
+
+// A batched row with no drawn control must send the value in force, not a
+// blank that clears the stored field on Apply.
+test("apply draft keeps the stored wake interval when its row is not drawn", () => {
+  const root = { querySelector: () => null };
+  const draft = aiDraft(root, AI, { ...MODEL_API.values, director_wake_secs: "1200" });
+  assert.equal(draft.director_wake_secs, "1200");
 });

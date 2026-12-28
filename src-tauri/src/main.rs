@@ -67,6 +67,7 @@ mod session_log;
 #[cfg_attr(not(unix), allow(dead_code))] // see the note on `consent`
 mod settings;
 mod settings_window;
+mod single_instance;
 mod tool_content;
 mod tray;
 
@@ -995,6 +996,20 @@ fn main() {
         fidget_muse_acp::main_from_args(&args);
         return;
     }
+
+    // One overlay per data folder: a repeat launch exits here instead of
+    // doubling every proactive trigger and racing the settings file. The
+    // subcommands above return before this, so the adapter child this app
+    // spawns is never the instance turned away.
+    let _single_instance = match single_instance::acquire(&paths::data_dir()) {
+        Some(guard) => guard,
+        None => {
+            fidget::eprintln_and_log!(
+                "single-instance: another fidget already runs for this data folder; exiting"
+            );
+            return;
+        }
+    };
 
     // Before the builder, because the builder is where GTK initializes and GDK
     // reads GDK_BACKEND once, when it opens the display. A no-op off Linux.

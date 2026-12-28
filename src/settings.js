@@ -353,18 +353,23 @@ function twins(tab, row) {
 
 function rowValue(root, id) {
   const control = root.querySelector?.(`#set-f-${id}`);
-  return control ? control.value : "";
+  return control ? control.value : undefined;
 }
 
 // Apply sends every row the form marks batched, so a new one needs no entry
 // here. A cleared key draws as a blank field, and Rust reads a blank field as
-// untouched, so the staged delete rides along as its own flag.
-function aiDraft(root, tab, values) {
+// untouched, so the staged delete rides along as its own flag. A row with no
+// drawn control sends the value already in force, never a blank that would
+// clear the stored field (the wake interval was lost exactly that way).
+export function aiDraft(root, tab, values) {
   const rows = tab.sections.flatMap((section) => section.rows);
   const draft = Object.fromEntries(
     rows
       .filter((row) => row.batched || row.type === "SecureField")
-      .map((row) => [row.id, row.type === "Checkbox" ? rowChecked(root, row.id) : rowValue(root, row.id)]),
+      .map((row) => [
+        row.id,
+        row.type === "Checkbox" ? rowChecked(root, row.id) : (rowValue(root, row.id) ?? values[row.id] ?? ""),
+      ]),
   );
   draft.clear_key = values.clear_key === true;
   return draft;

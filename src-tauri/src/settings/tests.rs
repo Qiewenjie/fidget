@@ -103,6 +103,31 @@ fn a_saved_document_round_trips() {
     let _ = fs::remove_file(&path);
 }
 
+/// A stale in-memory copy saving over the file must not drop the wake
+/// interval an external edit set; a typed new value still wins.
+#[test]
+fn a_blank_wake_interval_does_not_overwrite_the_files() {
+    let path = temp_path();
+    let _ = fs::remove_file(&path);
+    Settings {
+        director_wake_secs: "1200".into(),
+        ..Settings::default()
+    }
+    .save(&path)
+    .expect("save set");
+    Settings::default().save(&path).expect("save blank");
+    assert_eq!(Settings::load(&path).director_wake_secs, "1200");
+    Settings {
+        director_wake_secs: "240".into(),
+        ..Settings::default()
+    }
+    .save(&path)
+    .expect("save typed");
+    assert_eq!(Settings::load(&path).director_wake_secs, "240");
+    assert!(!path.with_extension("json.tmp").exists());
+    let _ = fs::remove_file(&path);
+}
+
 /// Do Not Disturb is quiet but not gone: it takes the sound and leaves the
 /// visual cue, and it never turns the sound back on.
 #[test]

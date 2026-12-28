@@ -625,9 +625,33 @@ impl Settings {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
-        let text = serde_json::to_string_pretty(self)
+        // A save from a process whose in-memory copy predates an external
+        // edit must not silently drop the wake interval back to the
+        // two-minute default: an empty in-memory value keeps the file's.
+        // Typing a new value still wins; only blank-over-set is refused.
+        let mut merged;
+        let to_write = if self.director_wake_secs.trim().is_empty() {
+            match fs::read_to_string(path)
+                .ok()
+                .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
+            {
+                Some(on_disk) if !on_disk.director_wake_secs.trim().is_empty() => {
+                    merged = self.clone();
+                    merged.director_wake_secs = on_disk.director_wake_secs;
+                    &merged
+                }
+                _ => self,
+            }
+        } else {
+            self
+        };
+        let text = serde_json::to_string_pretty(to_write)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-        fs::write(path, text)
+        // Write beside then rename, so a concurrent reader never sees a
+        // truncated document and falls back to defaults it then saves.
+        let tmp = path.with_extension("json.tmp");
+        fs::write(&tmp, text)?;
+        fs::rename(&tmp, path)
     }
 }
 
