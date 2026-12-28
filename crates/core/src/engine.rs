@@ -1355,9 +1355,11 @@ impl Engine {
         // Every way the user reaches for the sprite addresses the Director
         // here and only here. A Poke counts once settled: on its own tick it
         // may be the first half of a Summon.
+        // A pickup does not address the Director: dragging her around is
+        // not a poke, and must not make her react or speak. Only a settled
+        // click (or a throw, summon or menu) does.
         addressed |= snapshot.poke_settled
             || thrown_now
-            || matches!(cue, Some(Cue::Pickup))
             || snapshot
                 .verbs
                 .iter()

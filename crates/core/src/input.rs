@@ -175,7 +175,17 @@ impl Pointer {
             }
             // Let go without ever becoming a drag: a click, and so a Poke. Where
             // the sprite is now does not come into it: it can fall out from under
-            // a held press, and a click that landed on it is a click on it.
+            // a held press, and a click that landed on it is a click on it. But
+            // the release tick itself can carry the travel that makes it a
+            // drag — a fast drag pressed, moved and released between ticks
+            // never saw a held tick past the threshold, and must not poke.
+            (Phase::Pressed, false) if self.dragging_yet() => {
+                self.phase = Phase::Idle;
+                // A drag is not a click: it neither pokes nor pairs with one.
+                self.since_click_ms = u32::MAX;
+                self.summoned = false;
+                Vec::new()
+            }
             (Phase::Pressed, false) => {
                 self.phase = Phase::Idle;
                 let paired = self.since_click_ms <= self.double_click_ms;
@@ -457,6 +467,32 @@ mod tests {
         verbs.extend(pointer.update(true, false, false, at(101.0, 100.0), TICK));
 
         assert_eq!(verbs, vec![Verb::Poke]);
+    }
+
+    /// Press, move past the threshold and release between held ticks: the
+    /// release tick carries the travel, so this was a drag, not a click.
+    /// It must not poke, and must not pair with the click before it.
+    #[test]
+    fn a_fast_drag_released_before_a_held_tick_does_not_poke() {
+        let mut pointer = Pointer::default();
+        assert_eq!(click(&mut pointer), vec![Verb::Poke]);
+
+        pointer.update(true, true, false, at(100.0, 100.0), TICK);
+        assert_eq!(
+            pointer.update(true, false, false, at(140.0, 100.0), TICK),
+            vec![],
+            "travel past the threshold on release is a drag, not a poke"
+        );
+        assert!(!pointer.grabbing());
+        // The drag broke the pair: the next click is a Poke, not a Summon.
+        assert_eq!(click(&mut pointer), vec![Verb::Poke]);
+
+        // A drag on its own settles into nothing for the Director either.
+        let mut dragged = Pointer::default();
+        dragged.update(true, true, false, at(100.0, 100.0), TICK);
+        dragged.update(true, false, false, at(140.0, 100.0), TICK);
+        pause(&mut dragged);
+        assert!(!dragged.poke_settled(), "the drag settled into nothing");
     }
 
     #[test]

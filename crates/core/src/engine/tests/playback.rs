@@ -610,7 +610,7 @@ fn the_pickup_cue_fires_on_the_transition_and_not_every_held_tick() {
     let grabbed = engine.tick(&held);
     assert_eq!(grabbed.state, State::Dragged);
     assert_eq!(grabbed.cue, Some(Cue::Pickup));
-    assert!(grabbed.addressed, "a pickup addresses the Director");
+    assert!(!grabbed.addressed, "a pickup does not address the Director: dragging is not a poke");
     assert!(!engine.tick(&held).addressed, "a carry does not");
 
     let carried: Vec<Option<Cue>> = (0..5).map(|_| engine.tick(&held).cue).collect();
