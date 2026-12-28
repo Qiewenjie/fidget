@@ -154,6 +154,7 @@ fn build_chat(
         // See-through only where it draws right: some X11 setups lose an
         // unrepainted see-through page to black or to the desktop.
         .transparent(platform::see_through_draws())
+        .skip_taskbar(true)
         .visible(false)
         .focused(false)
         // The page loads off the main thread, so `built in` leaves it out.

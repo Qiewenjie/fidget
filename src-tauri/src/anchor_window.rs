@@ -1,4 +1,5 @@
-//! The anchor window: a taskbar button that opens Settings.
+//! The anchor window: an off-screen window kept off the taskbar.
+//! Settings opens from the tray icon / right-click menu instead.
 
 #[cfg(target_os = "windows")]
 use super::dev_flags;
@@ -24,7 +25,7 @@ fn anchor_position_locked(flags: u32, nomove: u32) -> bool {
     (flags & nomove) != 0
 }
 
-/// Taskbar button that opens Settings. Main thread only. A webview here
+/// Off-screen anchor, hidden from the taskbar. Main thread only. A webview here
 /// would be a second WebKit process beside the overlay, and it draws nothing.
 #[cfg(target_os = "linux")]
 pub(super) fn build_anchor_window(
@@ -44,7 +45,7 @@ pub(super) fn build_anchor_window(
     window.set_accept_focus(true);
     // A mapped window takes focus, and focus opens Settings. A launch must not.
     window.set_focus_on_map(false);
-    window.set_skip_taskbar_hint(false);
+    window.set_skip_taskbar_hint(true);
     // GTK's unset size is 200×200, which would sit on the desktop. The button
     // is the point; the window itself stays one pixel. Opacity covers a window
     // manager that refuses the off-screen park and would otherwise leave a pixel.
@@ -80,7 +81,7 @@ pub(super) fn build_anchor_window(
     Ok(())
 }
 
-/// Taskbar button that opens Settings. Main thread only. A webview here
+/// Off-screen anchor, hidden from the taskbar. Main thread only. A webview here
 /// would be a second WebView2 process beside the overlay, and it draws nothing.
 #[cfg(target_os = "windows")]
 pub(super) fn build_anchor_window(
@@ -91,7 +92,7 @@ pub(super) fn build_anchor_window(
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, GetWindowRect, LoadCursorW, RegisterClassExW, SendMessageW, SetWindowPos,
         ShowWindow, ICON_BIG, ICON_SMALL, IDC_ARROW, SWP_NOACTIVATE, SWP_NOZORDER, SW_SHOWNA,
-        WM_SETICON, WNDCLASSEXW, WS_EX_APPWINDOW, WS_POPUP,
+        WM_SETICON, WNDCLASSEXW, WS_EX_TOOLWINDOW, WS_POPUP,
     };
 
     if std::env::var("FIDGET_NO_ANCHOR").is_ok() {
@@ -132,11 +133,11 @@ pub(super) fn build_anchor_window(
     }
 
     let (x, y) = anchor_origin((0, 0), false);
-    // The shell omits a popup from the taskbar. WS_EX_APPWINDOW puts it there.
-    // WS_EX_TOOLWINDOW and an owner window would take it off again.
+    // WS_EX_TOOLWINDOW keeps this off the taskbar and out of Alt+Tab;
+    // the tray icon and right-click menu are the Settings door.
     let hwnd = unsafe {
         CreateWindowExW(
-            WS_EX_APPWINDOW,
+            WS_EX_TOOLWINDOW,
             class_name,
             windows_sys::w!("Fidget"),
             WS_POPUP,

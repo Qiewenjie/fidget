@@ -699,6 +699,7 @@ fn build_settings(
         .min_inner_size(480.0, 400.0)
         // Settings wears the Chat UI, whose rules assume Chat's see-through window.
         .transparent(platform::see_through_draws())
+        .skip_taskbar(true)
         .focused(true)
         .on_page_load(move |_window, payload| {
             if payload.event() != tauri::webview::PageLoadEvent::Finished {
