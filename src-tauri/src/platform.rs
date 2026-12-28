@@ -485,6 +485,41 @@ pub fn hand_back_keyboard(window: &tauri::WebviewWindow) -> Result<(), String> {
     macos::hand_back_keyboard(window)
 }
 
+/// Keep a window off the Windows taskbar and out of Alt+Tab. Tauri's
+/// `skip_taskbar` only deletes the taskbar tab; `WS_EX_APPWINDOW` in the
+/// ex-style brings the button back on show, so clear it and set
+/// `WS_EX_TOOLWINDOW`. Other platforms rely on the builder flag.
+#[cfg(windows)]
+pub fn hide_from_taskbar(window: &tauri::WebviewWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_EXSTYLE, SWP_FRAMECHANGED,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    };
+    let Ok(hwnd) = window.hwnd() else { return };
+    let hwnd = hwnd.0 as windows_sys::Win32::Foundation::HWND;
+    // SAFETY: hwnd is this window's live handle.
+    unsafe {
+        let current = GetWindowLongW(hwnd, GWL_EXSTYLE);
+        let hidden = windows_perch::taskbar_hidden_exstyle(current);
+        if hidden != current {
+            SetWindowLongW(hwnd, GWL_EXSTYLE, hidden);
+            SetWindowPos(
+                hwnd,
+                std::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
+    }
+}
+
+/// See the Windows version; the builder flag covers other platforms.
+#[cfg(not(windows))]
+pub fn hide_from_taskbar(_window: &tauri::WebviewWindow) {}
+
 /// Windows: give the keyboard back when the last pill closes.
 #[cfg(target_os = "windows")]
 pub fn hand_back_keyboard(window: &tauri::WebviewWindow) -> Result<(), String> {

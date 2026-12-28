@@ -3,6 +3,7 @@ const WS_EX_TOOLWINDOW: i32 = 0x0000_0080;
 const WS_EX_TOPMOST: i32 = 0x0000_0008;
 const WS_EX_LAYERED: i32 = 0x0008_0000;
 const WS_EX_NOACTIVATE: i32 = 0x0800_0000;
+const WS_EX_APPWINDOW: i32 = 0x0004_0000;
 
 pub(super) fn perch_candidate(is_window_visible: bool, style: i32, ex_style: i32) -> bool {
     is_window_visible && (style & WS_VISIBLE) != 0 && (ex_style & WS_EX_TOOLWINDOW) == 0
@@ -20,10 +21,17 @@ pub(super) fn counts_for_desktop(
     perch_candidate(is_window_visible, style, ex_style) && !overlays.contains(&hwnd)
 }
 
-/// Put back the tool-window bits a style rewrite drops.
+/// Put back the tool-window bits a style rewrite drops, and clear
+/// `WS_EX_APPWINDOW`: it forces a taskbar button even on a tool window.
 /// `WS_EX_TRANSPARENT` stays as the caller left it.
 pub(super) fn restore_overlay_exstyle(ex_style: i32) -> i32 {
-    ex_style | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_LAYERED
+    (ex_style | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_LAYERED)
+        & !WS_EX_APPWINDOW
+}
+
+/// Ex-style for a window that must stay off the taskbar and out of Alt+Tab.
+pub(super) fn taskbar_hidden_exstyle(ex_style: i32) -> i32 {
+    (ex_style | WS_EX_TOOLWINDOW) & !WS_EX_APPWINDOW
 }
 
 #[cfg(test)]
@@ -31,7 +39,6 @@ mod tests {
     use super::*;
 
     const WS_EX_TRANSPARENT: i32 = 0x0000_0020;
-    const WS_EX_APPWINDOW: i32 = 0x0004_0000;
 
     #[test]
     fn a_chat_window_is_a_perch() {
@@ -78,6 +85,16 @@ mod tests {
         let hovering = restore_overlay_exstyle(WS_EX_TOPMOST);
         assert!(!perch_candidate(true, WS_VISIBLE, hovering));
         assert_eq!(hovering & WS_EX_TRANSPARENT, 0);
+    }
+
+    #[test]
+    fn taskbar_hidden_clears_appwindow_and_sets_toolwindow() {
+        let hidden = taskbar_hidden_exstyle(WS_EX_APPWINDOW | WS_EX_TOPMOST);
+        assert_eq!(hidden & WS_EX_APPWINDOW, 0);
+        assert_eq!(hidden & WS_EX_TOOLWINDOW, WS_EX_TOOLWINDOW);
+        assert_eq!(hidden & WS_EX_TOPMOST, WS_EX_TOPMOST);
+        let restored = restore_overlay_exstyle(WS_EX_APPWINDOW);
+        assert_eq!(restored & WS_EX_APPWINDOW, 0);
     }
 
     #[test]

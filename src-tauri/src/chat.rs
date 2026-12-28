@@ -173,6 +173,7 @@ fn build_chat(
             }
         });
     let window = builder.build()?;
+    platform::hide_from_taskbar(&window);
     let created = started.elapsed();
     glass::wear(&window, &chat_ui_now(app.try_state().as_deref()));
     let (handle, label) = (app.clone(), label.to_string());

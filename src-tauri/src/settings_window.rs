@@ -712,7 +712,10 @@ fn build_settings(
             finish_settings_document(&handle, generation);
         })
         .build()
-        .inspect(|window| glass::wear(window, &chat_ui_now(app.try_state().as_deref())))
+        .inspect(|window| {
+            platform::hide_from_taskbar(window);
+            glass::wear(window, &chat_ui_now(app.try_state().as_deref()));
+        })
 }
 
 #[cfg(test)]
